@@ -1,0 +1,12 @@
+# Build context for apps/web/Dockerfile (the repository root).
+**/node_modules
+**/.next
+**/out
+**/*.tsbuildinfo
+**/playwright-report
+**/test-results
+.git
+docs
+services
+**/.env
+**/.env.*

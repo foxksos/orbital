@@ -1,0 +1,10 @@
+# Architecture decision records
+
+Short records of decisions that shape ORBITAL, with the context and evidence
+behind them. A decision changes through a new record that supersedes the old.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-agent-loop-in-backend.md) | The Claude agent loop runs in our FastAPI backend (Messages API) | Accepted |
+| [0002](0002-dependency-pins.md) | Exact pins for the computational stack; fastmcp 4.2.10 over upstream's 2.11.3 | Accepted |
+| [0003](0003-same-origin-api-proxy.md) | The browser reaches the API through a same-origin Next.js proxy | Accepted |

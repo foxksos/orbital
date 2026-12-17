@@ -1,0 +1,53 @@
+[project]
+name = "orbital-api"
+version = "0.1.0"
+description = "ORBITAL backend: orbital-mechanics API, MCP servers and the Claude assistant."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # Computational core and MCP server. Alpha upstream: pinned exactly and
+    # guarded by tests/test_dependency_gate.py (see docs/adr/0002).
+    "aerospace-mcp==0.2.0",
+    # Pinned exactly. The 2.x line that aerospace-mcp locks has unpatched
+    # advisories (docs/adr/0002); 4.2.10 passes upstream's MCP tests.
+    "fastmcp==4.2.10",
+    "fastapi>=0.120",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.9",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "orbital"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "N"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["orbital"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["aerospace_mcp", "aerospace_mcp.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning:orbital.*"]

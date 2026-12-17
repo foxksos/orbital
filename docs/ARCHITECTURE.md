@@ -178,7 +178,7 @@ graph LR
 | Charts | uPlot for real-time time series, plain SVG for Δv budget bars | uPlot handles high-rate updates. |
 | Types | `openapi-typescript`, generated from FastAPI's OpenAPI | Keeps the contract in sync. |
 | Earth imagery | NASA Blue Marble / Black Marble textures | Public domain. |
-| Fonts | IBM Plex Sans + IBM Plex Mono (tabular figures for numbers) | OFL license, an engineering feel, and aligned digits in readouts. |
+| Fonts | IBM Plex Sans + IBM Plex Mono, self-hosted via `@fontsource` (tabular figures for numbers) | OFL license, an engineering feel, and aligned digits in readouts. |
 
 **3D scene rules**
 - Scene units: **1 unit = 1,000 km**, which keeps coordinates in a
@@ -199,7 +199,7 @@ graph LR
 
 ```
 services/api/
-  orbital/
+  src/orbital/
     core/        # physics domain: wraps aerospace-mcp, adds maneuvers, assumptions
       constants.py   # re-exports aerospace-mcp constants (single source)
       models.py      # Pydantic I/O with units and bounds
@@ -283,8 +283,8 @@ disabled on this model) and streaming. Effort is set explicitly:
 `medium`, the model's default, for tutoring chat, and `high` for "design
 a mission" requests that take many steps.
 
-**Where the agent loop runs: one decision for you.** There are two
-viable options:
+**Where the agent loop runs: decided, option (B)**
+([ADR 0001](adr/0001-agent-loop-in-backend.md)). The two options were:
 
 | | (A) Managed Agents | (B) Messages API, loop hosted in FastAPI |
 |---|---|---|
@@ -294,12 +294,12 @@ viable options:
 | What it adds | Hosted sandbox (bash/code), versioned agent configs, long sessions | Full control of streaming, trace events and the allowlist |
 
 Anthropic's general guidance makes Managed Agents the default for agents.
-**For ORBITAL I recommend (B).** Every tool is a deterministic local
+**ORBITAL uses (B).** Every tool is a deterministic local
 function, so the hosted sandbox would go unused. History retention
 matters for an education app that students may use. The custom-tool
 event round-trip with reconnection is not simpler than a Messages loop.
 The assistant sits behind a small `AgentRuntime` interface, so switching
-to (A) later is contained. This only becomes urgent at Milestone 4.
+to (A) later is contained.
 
 **Loop design (B):**
 - `POST /v1/assistant/messages` streams Server-Sent Events: `text`,
@@ -376,10 +376,13 @@ orbital/
   services/api/           # FastAPI + orbital core + MCP + assistant (uv)
   packages/golden/        # golden test vectors (JSON), used by pytest AND vitest
   docs/                   # this proposal, the model card, ADRs
-  docker-compose.yml      # web + api for local development
+  docker-compose.yml      # the full stack in containers
   .github/workflows/      # lint, typecheck, pytest, vitest, Playwright smoke
 ```
 
-Pins: exact versions of `aerospace-mcp`, `fastmcp`, `anthropic`, `three`,
-`@react-three/fiber` and `next`, in lockfiles (`uv.lock`,
-`pnpm-lock.yaml`). Upgrades go through the golden test suite.
+Pins: `aerospace-mcp` and `fastmcp` exactly in `pyproject.toml`; web
+dependencies exactly in `package.json`; everything in lockfiles (`uv.lock`,
+`pnpm-lock.yaml`). Upgrades of the computational stack go through the
+golden-vector gate. Reasons and exceptions:
+[ADR 0002](adr/0002-dependency-pins.md). The browser reaches the API through
+a same-origin proxy: [ADR 0003](adr/0003-same-origin-api-proxy.md).

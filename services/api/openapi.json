@@ -1,0 +1,118 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ORBITAL API",
+    "description": "Orbital-mechanics calculations for the ORBITAL mission design environment.\n\n**Educational use only.** Results come from idealized models (see the model card); they are not mission-planning, navigation or operations data.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Service health",
+        "description": "Report the API version, dependency versions and whether the core works.",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service runs but its computational core is unusable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DependencyVersion": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Installed version, or null if not installed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "DependencyVersion",
+        "description": "An installed dependency and its version."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status",
+            "description": "`degraded` when the computational core is unusable."
+          },
+          "service": {
+            "type": "string",
+            "const": "orbital-api",
+            "title": "Service",
+            "default": "orbital-api"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Version of the ORBITAL API."
+          },
+          "native_core": {
+            "type": "boolean",
+            "title": "Native Core",
+            "description": "aerospace-mcp's compiled orbital core loads and passes a sanity check."
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/DependencyVersion"
+            },
+            "type": "array",
+            "title": "Dependencies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "native_core",
+          "dependencies"
+        ],
+        "title": "HealthResponse",
+        "description": "Health of the ORBITAL API."
+      }
+    }
+  }
+}

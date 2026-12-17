@@ -4,7 +4,14 @@ An interactive, educational space-mission design environment. It combines
 orbital mechanics, scientific computing, 3D visualization and an AI
 aerospace engineering assistant.
 
-**Status: planning.** Nothing is implemented yet. Start with:
+> ORBITAL is for education only. It is not mission-planning, navigation or
+> operations software.
+
+**Status:** milestone M0 (foundations). The web shell, API, design tokens,
+golden test vectors and CI are in place; the physics features start in M1.
+See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): analysis of the reference
   project (`cheesejaguar/aerospace-mcp`), the system architecture, MCP and
@@ -12,7 +19,92 @@ aerospace engineering assistant.
 - [docs/SCIENCE.md](docs/SCIENCE.md): the physical model, its assumptions
   and limits, the validity guards, and verified reference values.
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones, dependencies, the
-  recommended MVP, risks, and open decisions.
+  recommended MVP and risks.
+- [docs/adr/](docs/adr/README.md): architecture decision records.
 
-> ORBITAL is for education only. It is not mission-planning, navigation or
-> operations software.
+## Repository layout
+
+```
+apps/web/          Next.js 16 + TypeScript: the UI and the /api proxy to FastAPI
+services/api/      FastAPI (Python 3.12, uv): the API, later the MCP servers and assistant
+packages/golden/   golden test vectors shared by the Python and TypeScript tests
+docs/              architecture, model card, roadmap, decision records
+```
+
+## Prerequisites
+
+- [uv](https://docs.astral.sh/uv/) 0.11 (it installs Python 3.12 for you)
+- Node.js 22 or later, with pnpm 10 (`corepack enable` provides the pinned
+  version)
+- Docker, only for the containerized stack
+
+## Run it locally
+
+Install dependencies once:
+
+```bash
+pnpm install
+```
+
+```bash
+cd services/api && uv sync
+```
+
+Then start the API and the web app in two terminals:
+
+```bash
+pnpm dev:api
+```
+
+```bash
+pnpm dev:web
+```
+
+Open http://127.0.0.1:3000. The systems-check panel shows the API version
+and whether aerospace-mcp's native orbital core is working. The API's own
+docs are at http://127.0.0.1:8000/docs.
+
+The web app reaches the API through its `/api` route
+([ADR 0003](docs/adr/0003-same-origin-api-proxy.md)). Set `ORBITAL_API_URL`
+if the API runs somewhere other than `http://127.0.0.1:8000`.
+
+### The containerized stack
+
+```bash
+docker compose up --build
+```
+
+## Checks
+
+These are the same checks CI runs:
+
+```bash
+pnpm check:api
+```
+
+```bash
+pnpm check:web
+```
+
+```bash
+pnpm test:e2e
+```
+
+The end-to-end test starts both servers itself. On a new machine, install
+its browser first with `pnpm --filter web exec playwright install chromium`.
+
+### Generated files
+
+Two files are generated and committed. CI fails if either is stale.
+
+- **API types**: after changing an endpoint, run `pnpm gen:openapi`. It
+  rewrites `services/api/openapi.json` and
+  `apps/web/src/lib/api/schema.d.ts`.
+- **Golden vectors**: `packages/golden/transfers.json` comes from
+  `packages/golden/derive.py`. Run `pnpm gen:golden` and review the diff.
+
+## Dependency upgrades
+
+`aerospace-mcp` and `fastmcp` are pinned exactly. An upgrade must keep
+`services/api/tests/test_dependency_gate.py` green; reasons and exceptions are
+in [ADR 0002](docs/adr/0002-dependency-pins.md).

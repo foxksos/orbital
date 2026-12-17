@@ -40,11 +40,13 @@ spending on Claude tokens.
 
 ## Milestones
 
-### M0: Foundations (S)
+### M0: Foundations (S): done, pending its first CI run
 - Monorepo scaffold: `apps/web` (Next.js, pnpm), `services/api`
   (FastAPI, uv), `packages/golden`.
-- Exact pins: `aerospace-mcp==0.2.0`, `fastmcp` (matched to what
-  aerospace-mcp is tested against), Next, three, React Three Fiber.
+- Exact pins: `aerospace-mcp==0.2.0`, `fastmcp==4.2.10` (not upstream's
+  locked 2.11.3, which has unpatched advisories), Next and React.
+  three.js and React Three Fiber move to M2, where they are first used.
+  See [ADR 0002](adr/0002-dependency-pins.md).
 - `docker-compose.yml`; CI running lint, typecheck, pytest, vitest and a
   Playwright smoke test.
 - Design tokens (palette, type scale, spacing), checked for contrast.
@@ -179,14 +181,10 @@ External dependencies:
 
 ---
 
-## Decisions needed
+## Decisions
 
-1. **Where the Claude agent loop runs.** My recommendation is the
-   Messages API loop hosted in our FastAPI backend. The alternative is
-   Managed Agents, which is Anthropic's default suggestion for agents: it
-   hosts the loop and a per-session container, is in beta, bills session
-   runtime on top of tokens, and keeps session history until deleted.
-   Trade-offs are in ARCHITECTURE.md §5. This is needed by M4.
+1. **Where the Claude agent loop runs: decided.** In our FastAPI backend,
+   on the Messages API ([ADR 0001](adr/0001-agent-loop-in-backend.md)).
 2. **Deployment target and public access.** Not needed until M6; the MVP
    runs locally.
 3. **MVP scope.** Is the MVP above the right cut, or should something

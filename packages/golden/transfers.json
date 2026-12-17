@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "description": "Golden test vectors for ORBITAL, derived by packages/golden/derive.py from closed forms independent of the implementations under test. See docs/SCIENCE.md \u00a74.",
+  "constants": {
+    "mu_earth_m3s2": 398600441800000.0,
+    "r_earth_m": 6378137.0,
+    "j2_earth": 0.00108262668,
+    "earth_soi_m": 924500000.0
+  },
+  "cases": [
+    {
+      "id": "hohmann-leo300-geo",
+      "kind": "hohmann",
+      "description": "Hohmann transfer, 300 km circular orbit to GEO radius",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 42164000.0
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "vis-viva closed form",
+      "expected": {
+        "delta_v1_ms": 2425.729908946305,
+        "delta_v2_ms": 1466.8244779445927,
+        "delta_v_total_ms": 3892.5543868908976,
+        "tof_s": 18990.13173812482
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "hohmann-420km-800km",
+      "kind": "hohmann",
+      "description": "Hohmann transfer, 420 km to 800 km circular orbits",
+      "inputs": {
+        "r1_m": 6798137.0,
+        "r2_m": 7178137.0
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "vis-viva closed form",
+      "expected": {
+        "delta_v1_ms": 103.39839006160219,
+        "delta_v2_ms": 102.00178532884001,
+        "delta_v_total_ms": 205.4001753904422,
+        "tof_s": 2906.853205640269
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "hohmann-leo300-lunar-distance",
+      "kind": "hohmann",
+      "description": "Hohmann to lunar distance: Earth-centered two-body ellipse (Moon ignored)",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 384400000.0
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "vis-viva closed form",
+      "expected": {
+        "delta_v1_ms": 3106.4266548077794,
+        "delta_v2_ms": 830.1170733802603,
+        "delta_v_total_ms": 3936.5437281880395,
+        "tof_s": 430260.3218994048
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "bi-elliptic-leo300-lunar-rb2",
+      "kind": "bi_elliptic",
+      "description": "Bi-elliptic transfer to lunar distance with r_b = 2 r2 (inside Earth's SOI)",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 384400000.0,
+        "rb_m": 768800000.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva closed form",
+      "expected": {
+        "delta_v1_ms": 3152.968106231079,
+        "delta_v2_ms": 493.42029997734255,
+        "delta_v3_ms": 157.53208585846096,
+        "delta_v_total_ms": 3803.9204920668826,
+        "tof_s": 3380084.9401825257
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "bi-elliptic-leo300-lunar-rb5-outside-soi",
+      "kind": "bi_elliptic",
+      "description": "Bi-elliptic with r_b = 5 r2 = 1,922,000 km: beyond Earth's SOI, must be rejected",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 384400000.0,
+        "rb_m": 1922000000.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "validity guard, docs/SCIENCE.md \u00a73",
+      "expected_error": "outside_earth_soi"
+    },
+    {
+      "id": "plane-change-leo300-i28.5-geo-separate",
+      "kind": "plane_change",
+      "description": "300 km at i = 28.5\u00b0 to equatorial GEO: Hohmann, then a separate plane change",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 42164000.0,
+        "inclination_change_deg": 28.5,
+        "strategy": "separate"
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva + velocity rotation closed form",
+      "expected": {
+        "delta_v1_ms": 2425.729908946305,
+        "delta_v2_ms": 1466.8244779445927,
+        "delta_v3_ms": 1513.6784616064942,
+        "delta_v_total_ms": 5406.232848497391
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "plane-change-leo300-i28.5-geo-combined",
+      "kind": "plane_change",
+      "description": "300 km at i = 28.5\u00b0 to equatorial GEO: plane change combined with the apoapsis burn",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 42164000.0,
+        "inclination_change_deg": 28.5,
+        "strategy": "combined_at_apoapsis"
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva + law of cosines closed form",
+      "expected": {
+        "delta_v1_ms": 2425.729908946305,
+        "delta_v2_ms": 1830.2261926759907,
+        "delta_v_total_ms": 4255.956101622296
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "period-iss-like",
+      "kind": "orbit_period",
+      "description": "Period of an ISS-like orbit (a = R_E + 420 km, e = 0.0005)",
+      "inputs": {
+        "semi_major_axis_m": 6798137.0,
+        "eccentricity": 0.0005
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "Kepler's third law",
+      "expected": {
+        "period_s": 5578.222707272112
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "j2-raan-drift-iss-like-1day",
+      "kind": "j2_raan_drift",
+      "description": "RAAN change over one day under J2 (ISS-like orbit), propagated vs secular theory",
+      "inputs": {
+        "semi_major_axis_m": 6798137.0,
+        "eccentricity": 0.0005,
+        "inclination_deg": 51.64,
+        "duration_s": 86400.0,
+        "time_step_s": 30.0
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "secular J2 nodal regression (Vallado ch. 9)",
+      "expected": {
+        "raan_change_deg": -4.946643181176844
+      },
+      "tolerance": {
+        "rel": 0.01
+      }
+    }
+  ]
+}

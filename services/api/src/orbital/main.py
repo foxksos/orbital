@@ -1,0 +1,48 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from orbital import __version__
+from orbital.api import health
+from orbital.dependencies import native_core_ok
+
+logger = logging.getLogger(__name__)
+
+DESCRIPTION = (
+    "Orbital-mechanics calculations for the ORBITAL mission design environment.\n\n"
+    "**Educational use only.** Results come from idealized models (see the model card); "
+    "they are not mission-planning, navigation or operations data."
+)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Load the native core at startup so the first request does not pay for it.
+    logger.info("aerospace-mcp native core %s", "ready" if native_core_ok() else "UNAVAILABLE")
+    yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="ORBITAL API",
+        version=__version__,
+        description=DESCRIPTION,
+        lifespan=lifespan,
+    )
+    app.include_router(health.router)
+    return app
+
+
+def openapi_json() -> str:
+    """The OpenAPI document as committed to ``openapi.json`` (stable formatting)."""
+    return json.dumps(create_app().openapi(), indent=2, ensure_ascii=False) + "\n"
+
+
+app = create_app()

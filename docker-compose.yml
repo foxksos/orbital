@@ -1,0 +1,21 @@
+# Full ORBITAL stack in containers: `docker compose up --build`, then open
+# http://localhost:3000. For day-to-day development, run the services natively
+# (see README): hot reload is faster there.
+services:
+  api:
+    build:
+      context: services/api
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      ORBITAL_API_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy

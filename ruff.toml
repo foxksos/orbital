@@ -1,0 +1,2 @@
+# Python outside services/api (packages/golden/derive.py) uses the API's ruff settings.
+extend = "services/api/pyproject.toml"
