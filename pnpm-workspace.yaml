@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Exact versions on `pnpm add`, so package.json records what the lockfile holds.
+saveExact: true
+
+# Dependencies allowed to run install scripts (pnpm blocks the rest).
+onlyBuiltDependencies:
+  - sharp
+  - unrs-resolver

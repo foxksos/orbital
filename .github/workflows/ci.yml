@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  UV_VERSION: "0.11.32"
+
+jobs:
+  api:
+    name: API · lint, types, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: services/api/uv.lock
+      - run: uv sync --frozen
+      - name: Ruff
+        run: |
+          uv run ruff check --output-format=github . ../../packages/golden
+          uv run ruff format --check . ../../packages/golden
+      - name: Mypy (strict)
+        run: uv run mypy
+      - name: Pytest (includes the aerospace-mcp / fastmcp upgrade gate)
+        run: uv run pytest
+      - name: Golden vectors match their derivation
+        run: |
+          uv run python ../../packages/golden/derive.py
+          git diff --exit-code -- ../../packages/golden/transfers.json
+
+  web:
+    name: Web · lint, types, tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web typecheck
+      - run: pnpm --filter web test
+      - name: API types match openapi.json
+        run: |
+          pnpm --filter web gen:api
+          git diff --exit-code -- apps/web/src/lib/api/schema.d.ts
+      - run: pnpm --filter web build
+
+  e2e:
+    name: End-to-end smoke (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: services/api/uv.lock
+      - run: uv sync --frozen
+        working-directory: services/api
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web build
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  docker:
+    name: Containers · build and run the stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      - run: docker compose up --detach --wait --wait-timeout 180
+      - name: Web reaches the API through its proxy
+        run: |
+          curl -fsS http://localhost:3000/api/health | tee health.json
+          grep -q '"native_core":true' health.json
+      - if: always()
+        run: |
+          docker compose logs --no-color
+          docker compose down

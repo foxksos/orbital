@@ -1,0 +1,17 @@
+{
+  "name": "orbital",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "cd services/api && uv run uvicorn orbital.main:app --reload --host 127.0.0.1 --port 8000",
+    "dev:web": "pnpm --filter web dev",
+    "gen:openapi": "cd services/api && uv run python scripts/export_openapi.py && cd ../.. && pnpm --filter web gen:api",
+    "gen:golden": "python3 packages/golden/derive.py",
+    "check:web": "pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web test",
+    "check:api": "cd services/api && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest",
+    "test:e2e": "pnpm --filter web build && pnpm --filter web test:e2e"
+  }
+}
