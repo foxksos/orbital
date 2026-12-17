@@ -55,7 +55,7 @@ spending on Claude tokens.
 **Exit:** CI passes on an empty app; the web app calls the API and shows
 its version.
 
-### M1: Physics core and API (M)
+### M1: Physics core and API (M): done
 *Depends on M0.*
 - `orbital.core`: Pydantic models with units and bounds; a wrapper over
   `aerospace_mcp.integrations.orbits`; our own bi-elliptic, plane-change

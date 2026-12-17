@@ -7,9 +7,11 @@ aerospace engineering assistant.
 > ORBITAL is for education only. It is not mission-planning, navigation or
 > operations software.
 
-**Status:** milestone M0 (foundations). The web shell, API, design tokens,
-golden test vectors and CI are in place; the physics features start in M1.
-See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** milestones M0 (foundations) and M1 (physics core and API) are
+done. The API computes orbit properties, Hohmann, bi-elliptic and
+plane-change transfers and comparisons, each with its assumptions and
+validity notices; try it at http://127.0.0.1:8000/docs. The 3D view and the
+mission workbench come next (M2–M3). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 

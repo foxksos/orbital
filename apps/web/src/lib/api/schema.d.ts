@@ -24,10 +24,331 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/model-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Constants, assumptions and validity limits
+         * @description What ORBITAL models, with which constants, and where it stops being valid.
+         */
+        get: operations["getModelCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orbits/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Properties of an orbit and the state at a true anomaly */
+        post: operations["getOrbitProperties"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orbits/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One orbit as ECI positions for drawing */
+        post: operations["sampleOrbit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maneuvers/hohmann": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Coplanar Hohmann transfer between circular orbits */
+        post: operations["planHohmann"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maneuvers/bi-elliptic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Three-burn bi-elliptic transfer through r_b */
+        post: operations["planBiElliptic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maneuvers/bi-elliptic/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bi-elliptic Δv and flight time across r_b */
+        post: operations["sweepBiElliptic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maneuvers/plane-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer with an inclination change */
+        post: operations["planPlaneChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/maneuvers/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Several strategies for the same pair of orbits */
+        post: operations["compareTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BiEllipticRequest */
+        BiEllipticRequest: {
+            initial: components["schemas"]["CircularOrbit"];
+            target: components["schemas"]["CircularOrbit"];
+            /**
+             * Raan Deg
+             * @description Right ascension of the ascending node, shared by both orbits (degrees).
+             * @default 0
+             */
+            raan_deg: number;
+            /**
+             * Include Trajectory
+             * @description Include sampled ECI positions for drawing the maneuver.
+             * @default true
+             */
+            include_trajectory: boolean;
+            /**
+             * Intermediate Radius M
+             * @description Apoapsis r_b of the two transfer ellipses (m): at least the larger radius.
+             * @example 768800000
+             */
+            intermediate_radius_m: number;
+        };
+        /** BiEllipticSpec */
+        BiEllipticSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bi_elliptic";
+            /** Key */
+            key?: string | null;
+            /** Intermediate Radius M */
+            intermediate_radius_m: number;
+        };
+        /** BiEllipticSweepRequest */
+        BiEllipticSweepRequest: {
+            initial: components["schemas"]["CircularOrbit"];
+            target: components["schemas"]["CircularOrbit"];
+            /**
+             * Points
+             * @description Number of r_b values, log-spaced.
+             * @default 48
+             */
+            points: number;
+        };
+        /** BiEllipticSweepResponse */
+        BiEllipticSweepResponse: {
+            /** @description The cheapest Hohmann-family transfer. */
+            baseline: components["schemas"]["SweepBaseline"];
+            /** Points */
+            points: components["schemas"]["SweepPoint"][];
+            lowest_delta_v: components["schemas"]["SweepPoint"];
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** BurnOut */
+        BurnOut: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "departure" | "intermediate" | "arrival" | "plane_change";
+            /**
+             * Time S
+             * @description Seconds after the first burn.
+             */
+            time_s: number;
+            /**
+             * Argument Of Latitude Deg
+             * @description Where the burn happens, from the node.
+             */
+            argument_of_latitude_deg: number;
+            /** Radius M */
+            radius_m: number;
+            /** Delta V Ms */
+            delta_v_ms: number;
+            /**
+             * Plane Change Deg
+             * @description Plane rotation done by this burn (0 if none).
+             */
+            plane_change_deg: number;
+            /**
+             * Position M
+             * @description ECI position of the burn.
+             */
+            position_m: [
+                number,
+                number,
+                number
+            ];
+            /**
+             * Delta V Vector Ms
+             * @description ECI velocity change.
+             */
+            delta_v_vector_ms: [
+                number,
+                number,
+                number
+            ];
+        };
+        /** CentralBody */
+        CentralBody: {
+            /**
+             * Name
+             * @default Earth
+             * @constant
+             */
+            name: "Earth";
+            /** Mu M3S2 */
+            mu_m3s2: number;
+            /** Radius M */
+            radius_m: number;
+        };
+        /**
+         * CircularOrbit
+         * @description A circular Earth orbit.
+         */
+        CircularOrbit: {
+            /**
+             * Radius M
+             * @description Distance from Earth's center (m). Altitude + 6,378,137 m.
+             * @example 6678137
+             */
+            radius_m: number;
+            /**
+             * Inclination Deg
+             * @description Inclination to the equator (degrees).
+             * @default 0
+             */
+            inclination_deg: number;
+        };
+        /** CoastOut */
+        CoastOut: {
+            /** Start Time S */
+            start_time_s: number;
+            /** Duration S */
+            duration_s: number;
+            elements: components["schemas"]["ConicElements"];
+        };
+        /** CompareRequest */
+        CompareRequest: {
+            initial: components["schemas"]["CircularOrbit"];
+            target: components["schemas"]["CircularOrbit"];
+            /**
+             * Raan Deg
+             * @description Right ascension of the ascending node, shared by both orbits (degrees).
+             * @default 0
+             */
+            raan_deg: number;
+            /**
+             * Include Trajectory
+             * @description Include sampled ECI positions for drawing the maneuver.
+             * @default true
+             */
+            include_trajectory: boolean;
+            /** Strategies */
+            strategies: (components["schemas"]["HohmannSpec"] | components["schemas"]["BiEllipticSpec"] | components["schemas"]["PlaneChangeSpec"])[];
+        };
+        /** CompareResponse */
+        CompareResponse: {
+            /** Outcomes */
+            outcomes: components["schemas"]["StrategyOutcome"][];
+            /** Lowest Delta V Key */
+            lowest_delta_v_key: string | null;
+            /** Shortest Time Key */
+            shortest_time_key: string | null;
+            reference_orbits: components["schemas"]["ReferenceOrbits"] | null;
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** ConicElements */
+        ConicElements: {
+            /** Semi Major Axis M */
+            semi_major_axis_m: number;
+            /** Eccentricity */
+            eccentricity: number;
+            /** Inclination Deg */
+            inclination_deg: number;
+            /** Raan Deg */
+            raan_deg: number;
+            /** Arg Periapsis Deg */
+            arg_periapsis_deg: number;
+        };
         /**
          * DependencyVersion
          * @description An installed dependency and its version.
@@ -40,6 +361,26 @@ export interface components {
              * @description Installed version, or null if not installed.
              */
             version: string | null;
+        };
+        /** ErrorOut */
+        ErrorOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Loc */
+            loc: (string | number)[];
+        };
+        /** FeatureModel */
+        FeatureModel: {
+            /** Feature */
+            feature: string;
+            /** Dynamics */
+            dynamics: string;
+            /** Assumptions */
+            assumptions: string[];
+            /** Not Modeled */
+            not_modeled: string[];
         };
         /**
          * HealthResponse
@@ -70,6 +411,374 @@ export interface components {
             native_core: boolean;
             /** Dependencies */
             dependencies: components["schemas"]["DependencyVersion"][];
+        };
+        /**
+         * HohmannRequest
+         * @description Coplanar transfer: both orbits must have the same inclination.
+         */
+        HohmannRequest: {
+            initial: components["schemas"]["CircularOrbit"];
+            target: components["schemas"]["CircularOrbit"];
+            /**
+             * Raan Deg
+             * @description Right ascension of the ascending node, shared by both orbits (degrees).
+             * @default 0
+             */
+            raan_deg: number;
+            /**
+             * Include Trajectory
+             * @description Include sampled ECI positions for drawing the maneuver.
+             * @default true
+             */
+            include_trajectory: boolean;
+        };
+        /** HohmannSpec */
+        HohmannSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "hohmann";
+            /** Key */
+            key?: string | null;
+        };
+        /** ModelCard */
+        ModelCard: {
+            /** Version */
+            version: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /** Frame */
+            frame: string;
+            /** Constants */
+            constants: components["schemas"]["ModelConstant"][];
+            /** Features */
+            features: components["schemas"]["FeatureModel"][];
+            /** Validity Limits */
+            validity_limits: components["schemas"]["ValidityLimit"][];
+        };
+        /** ModelConstant */
+        ModelConstant: {
+            /** Name */
+            name: string;
+            /** Symbol */
+            symbol: string;
+            /** Value */
+            value: number;
+            /** Unit */
+            unit: string;
+            /** Source */
+            source: string;
+        };
+        /**
+         * ModelInfo
+         * @description The physical model behind a result: show it next to the numbers.
+         */
+        ModelInfo: {
+            /** Dynamics */
+            dynamics: string;
+            /** Frame */
+            frame: string;
+            central_body: components["schemas"]["CentralBody"];
+            /** Assumptions */
+            assumptions: string[];
+            /** Notices */
+            notices: components["schemas"]["Notice"][];
+        };
+        /**
+         * Notice
+         * @description Something the user should know about a result. Never an error.
+         */
+        Notice: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning";
+            /** Message */
+            message: string;
+        };
+        /**
+         * OrbitElements
+         * @description Classical elements of a closed Earth orbit.
+         */
+        OrbitElements: {
+            /**
+             * Semi Major Axis M
+             * @example 6798137
+             */
+            semi_major_axis_m: number;
+            /**
+             * Eccentricity
+             * @example 0.0005
+             */
+            eccentricity: number;
+            /**
+             * Inclination Deg
+             * @default 0
+             */
+            inclination_deg: number;
+            /**
+             * Raan Deg
+             * @default 0
+             */
+            raan_deg: number;
+            /**
+             * Arg Periapsis Deg
+             * @default 0
+             */
+            arg_periapsis_deg: number;
+        };
+        /** OrbitProperties */
+        OrbitProperties: {
+            /** Period S */
+            period_s: number;
+            /** Mean Motion Rad S */
+            mean_motion_rad_s: number;
+            /** Periapsis Radius M */
+            periapsis_radius_m: number;
+            /** Apoapsis Radius M */
+            apoapsis_radius_m: number;
+            /** Periapsis Altitude M */
+            periapsis_altitude_m: number;
+            /** Apoapsis Altitude M */
+            apoapsis_altitude_m: number;
+            /** Periapsis Speed Ms */
+            periapsis_speed_ms: number;
+            /** Apoapsis Speed Ms */
+            apoapsis_speed_ms: number;
+            /** Specific Energy J Kg */
+            specific_energy_j_kg: number;
+            /** Specific Angular Momentum M2 S */
+            specific_angular_momentum_m2_s: number;
+            state: components["schemas"]["OrbitState"];
+        };
+        /** OrbitPropertiesRequest */
+        OrbitPropertiesRequest: {
+            elements: components["schemas"]["OrbitElements"];
+            /**
+             * True Anomaly Deg
+             * @description Where on the orbit to report the state (degrees).
+             * @default 0
+             */
+            true_anomaly_deg: number;
+        };
+        /** OrbitPropertiesResponse */
+        OrbitPropertiesResponse: {
+            result: components["schemas"]["OrbitProperties"];
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** OrbitSampleRequest */
+        OrbitSampleRequest: {
+            elements: components["schemas"]["OrbitElements"];
+            /**
+             * Max Turn Deg
+             * @description Largest change of direction between consecutive samples (degrees).
+             * @default 2
+             */
+            max_turn_deg: number;
+        };
+        /** OrbitSampleResponse */
+        OrbitSampleResponse: {
+            /** Period S */
+            period_s: number;
+            /** @description One full orbit, starting at periapsis. */
+            polyline: components["schemas"]["PolylineOut"];
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** OrbitState */
+        OrbitState: {
+            /** True Anomaly Deg */
+            true_anomaly_deg: number;
+            /** Position M */
+            position_m: [
+                number,
+                number,
+                number
+            ];
+            /** Velocity Ms */
+            velocity_ms: [
+                number,
+                number,
+                number
+            ];
+            /** Radius M */
+            radius_m: number;
+            /** Altitude M */
+            altitude_m: number;
+            /** Speed Ms */
+            speed_ms: number;
+            /** Flight Path Angle Deg */
+            flight_path_angle_deg: number;
+            /** Time Since Periapsis S */
+            time_since_periapsis_s: number;
+        };
+        /**
+         * PlaneChangeRequest
+         * @description Transfer with an inclination change; the orbits' inclinations must differ.
+         */
+        PlaneChangeRequest: {
+            initial: components["schemas"]["CircularOrbit"];
+            target: components["schemas"]["CircularOrbit"];
+            /**
+             * Raan Deg
+             * @description Right ascension of the ascending node, shared by both orbits (degrees).
+             * @default 0
+             */
+            raan_deg: number;
+            /**
+             * Include Trajectory
+             * @description Include sampled ECI positions for drawing the maneuver.
+             * @default true
+             */
+            include_trajectory: boolean;
+            /**
+             * Strategy
+             * @description `combined_at_apoapsis`: merge the plane change with the burn at the transfer's apoapsis. `separate`: its own burn on the larger circular orbit.
+             * @default combined_at_apoapsis
+             * @enum {string}
+             */
+            strategy: "separate" | "combined_at_apoapsis";
+        };
+        /** PlaneChangeSpec */
+        PlaneChangeSpec: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plane_change";
+            /** Key */
+            key?: string | null;
+            /**
+             * Strategy
+             * @default combined_at_apoapsis
+             * @enum {string}
+             */
+            strategy: "separate" | "combined_at_apoapsis";
+        };
+        /**
+         * PolylineOut
+         * @description ECI positions for drawing, rounded to the millimeter.
+         */
+        PolylineOut: {
+            /**
+             * T S
+             * @description Seconds from the start of this polyline.
+             */
+            t_s: number[];
+            /** Positions M */
+            positions_m: [
+                number,
+                number,
+                number
+            ][];
+        };
+        /** ReferenceOrbits */
+        ReferenceOrbits: {
+            /**
+             * Frame
+             * @default ECI
+             * @constant
+             */
+            frame: "ECI";
+            initial_orbit: components["schemas"]["PolylineOut"];
+            target_orbit: components["schemas"]["PolylineOut"];
+        };
+        /** StrategyOutcome */
+        StrategyOutcome: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hohmann" | "bi_elliptic" | "plane_change";
+            result?: components["schemas"]["TransferResult"] | null;
+            /** Transfer Arcs */
+            transfer_arcs?: components["schemas"]["PolylineOut"][] | null;
+            /** Notices */
+            notices?: components["schemas"]["Notice"][];
+            /** @description Why this strategy cannot be computed. */
+            error?: components["schemas"]["ErrorOut"] | null;
+        };
+        /** SweepBaseline */
+        SweepBaseline: {
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "hohmann" | "plane_change" | "pure_plane_change";
+            /** Delta V Total Ms */
+            delta_v_total_ms: number;
+            /** Time Of Flight S */
+            time_of_flight_s: number;
+        };
+        /** SweepPoint */
+        SweepPoint: {
+            /** Intermediate Radius M */
+            intermediate_radius_m: number;
+            /** Delta V Total Ms */
+            delta_v_total_ms: number;
+            /** Time Of Flight S */
+            time_of_flight_s: number;
+        };
+        /** TransferResponse */
+        TransferResponse: {
+            result: components["schemas"]["TransferResult"];
+            trajectory: components["schemas"]["TransferTrajectory"] | null;
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** TransferResult */
+        TransferResult: {
+            /**
+             * Strategy
+             * @enum {string}
+             */
+            strategy: "hohmann" | "bi_elliptic" | "plane_change" | "pure_plane_change";
+            /** Plane Change Strategy */
+            plane_change_strategy: ("separate" | "combined_at_apoapsis") | null;
+            /** Intermediate Radius M */
+            intermediate_radius_m: number | null;
+            /** Delta V Total Ms */
+            delta_v_total_ms: number;
+            /**
+             * Time Of Flight S
+             * @description From the first burn to the last.
+             */
+            time_of_flight_s: number;
+            /** Burns */
+            burns: components["schemas"]["BurnOut"][];
+            /** Coasts */
+            coasts: components["schemas"]["CoastOut"][];
+        };
+        /** TransferTrajectory */
+        TransferTrajectory: {
+            /**
+             * Frame
+             * @default ECI
+             * @constant
+             */
+            frame: "ECI";
+            initial_orbit: components["schemas"]["PolylineOut"];
+            target_orbit: components["schemas"]["PolylineOut"];
+            /** Transfer Arcs */
+            transfer_arcs: components["schemas"]["PolylineOut"][];
+        };
+        /** ValidityLimit */
+        ValidityLimit: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning" | "info";
+            /** Condition */
+            condition: string;
+            /** Explanation */
+            explanation: string;
         };
     };
     responses: never;
@@ -106,6 +815,243 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
+            };
+        };
+    };
+    getModelCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCard"];
+                };
+            };
+        };
+    };
+    getOrbitProperties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrbitPropertiesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrbitPropertiesResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sampleOrbit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrbitSampleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrbitSampleResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    planHohmann: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HohmannRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    planBiElliptic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BiEllipticRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sweepBiElliptic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BiEllipticSweepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiEllipticSweepResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    planPlaneChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    compareTransfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -18,6 +18,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.27",
+    "hypothesis>=6.177",
     "mypy>=1.13",
     "pytest>=8.3",
     "ruff>=0.8",
@@ -36,6 +37,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "N"]
+# Physics notation in docstrings: ν (true anomaly) and − (minus) are intended.
+allowed-confusables = ["ν", "−"]
 
 [tool.mypy]
 python_version = "3.12"

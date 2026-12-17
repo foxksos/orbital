@@ -37,10 +37,704 @@
           }
         }
       }
+    },
+    "/v1/model-card": {
+      "get": {
+        "tags": [
+          "model"
+        ],
+        "summary": "Constants, assumptions and validity limits",
+        "description": "What ORBITAL models, with which constants, and where it stops being valid.",
+        "operationId": "getModelCard",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orbits/properties": {
+      "post": {
+        "tags": [
+          "orbits"
+        ],
+        "summary": "Properties of an orbit and the state at a true anomaly",
+        "operationId": "getOrbitProperties",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrbitPropertiesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrbitPropertiesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/orbits/sample": {
+      "post": {
+        "tags": [
+          "orbits"
+        ],
+        "summary": "One orbit as ECI positions for drawing",
+        "operationId": "sampleOrbit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrbitSampleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrbitSampleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/maneuvers/hohmann": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Coplanar Hohmann transfer between circular orbits",
+        "operationId": "planHohmann",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HohmannRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/maneuvers/bi-elliptic": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Three-burn bi-elliptic transfer through r_b",
+        "operationId": "planBiElliptic",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BiEllipticRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/maneuvers/bi-elliptic/sweep": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Bi-elliptic Δv and flight time across r_b",
+        "operationId": "sweepBiElliptic",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BiEllipticSweepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BiEllipticSweepResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/maneuvers/plane-change": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Transfer with an inclination change",
+        "operationId": "planPlaneChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaneChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/maneuvers/compare": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Several strategies for the same pair of orbits",
+        "operationId": "compareTransfers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BiEllipticRequest": {
+        "properties": {
+          "initial": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "description": "Right ascension of the ascending node, shared by both orbits (degrees).",
+            "default": 0.0
+          },
+          "include_trajectory": {
+            "type": "boolean",
+            "title": "Include Trajectory",
+            "description": "Include sampled ECI positions for drawing the maneuver.",
+            "default": true
+          },
+          "intermediate_radius_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Intermediate Radius M",
+            "description": "Apoapsis r_b of the two transfer ellipses (m): at least the larger radius.",
+            "examples": [
+              768800000.0
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "initial",
+          "target",
+          "intermediate_radius_m"
+        ],
+        "title": "BiEllipticRequest"
+      },
+      "BiEllipticSpec": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "bi_elliptic",
+            "title": "Kind"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "intermediate_radius_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Intermediate Radius M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "intermediate_radius_m"
+        ],
+        "title": "BiEllipticSpec"
+      },
+      "BiEllipticSweepRequest": {
+        "properties": {
+          "initial": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "points": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 8.0,
+            "title": "Points",
+            "description": "Number of r_b values, log-spaced.",
+            "default": 48
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "initial",
+          "target"
+        ],
+        "title": "BiEllipticSweepRequest"
+      },
+      "BiEllipticSweepResponse": {
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/SweepBaseline",
+            "description": "The cheapest Hohmann-family transfer."
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SweepPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "lowest_delta_v": {
+            "$ref": "#/components/schemas/SweepPoint"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "baseline",
+          "points",
+          "lowest_delta_v",
+          "model"
+        ],
+        "title": "BiEllipticSweepResponse"
+      },
+      "BurnOut": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "departure",
+              "intermediate",
+              "arrival",
+              "plane_change"
+            ],
+            "title": "Role"
+          },
+          "time_s": {
+            "type": "number",
+            "title": "Time S",
+            "description": "Seconds after the first burn."
+          },
+          "argument_of_latitude_deg": {
+            "type": "number",
+            "title": "Argument Of Latitude Deg",
+            "description": "Where the burn happens, from the node."
+          },
+          "radius_m": {
+            "type": "number",
+            "title": "Radius M"
+          },
+          "delta_v_ms": {
+            "type": "number",
+            "title": "Delta V Ms"
+          },
+          "plane_change_deg": {
+            "type": "number",
+            "title": "Plane Change Deg",
+            "description": "Plane rotation done by this burn (0 if none)."
+          },
+          "position_m": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Position M",
+            "description": "ECI position of the burn."
+          },
+          "delta_v_vector_ms": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Delta V Vector Ms",
+            "description": "ECI velocity change."
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "time_s",
+          "argument_of_latitude_deg",
+          "radius_m",
+          "delta_v_ms",
+          "plane_change_deg",
+          "position_m",
+          "delta_v_vector_ms"
+        ],
+        "title": "BurnOut"
+      },
+      "CentralBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "Earth",
+            "title": "Name",
+            "default": "Earth"
+          },
+          "mu_m3s2": {
+            "type": "number",
+            "title": "Mu M3S2"
+          },
+          "radius_m": {
+            "type": "number",
+            "title": "Radius M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mu_m3s2",
+          "radius_m"
+        ],
+        "title": "CentralBody"
+      },
+      "CircularOrbit": {
+        "properties": {
+          "radius_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Radius M",
+            "description": "Distance from Earth's center (m). Altitude + 6,378,137 m.",
+            "examples": [
+              6678137.0
+            ]
+          },
+          "inclination_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Inclination Deg",
+            "description": "Inclination to the equator (degrees).",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "radius_m"
+        ],
+        "title": "CircularOrbit",
+        "description": "A circular Earth orbit."
+      },
+      "CoastOut": {
+        "properties": {
+          "start_time_s": {
+            "type": "number",
+            "title": "Start Time S"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          },
+          "elements": {
+            "$ref": "#/components/schemas/ConicElements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_time_s",
+          "duration_s",
+          "elements"
+        ],
+        "title": "CoastOut"
+      },
+      "CompareRequest": {
+        "properties": {
+          "initial": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "description": "Right ascension of the ascending node, shared by both orbits (degrees).",
+            "default": 0.0
+          },
+          "include_trajectory": {
+            "type": "boolean",
+            "title": "Include Trajectory",
+            "description": "Include sampled ECI positions for drawing the maneuver.",
+            "default": true
+          },
+          "strategies": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HohmannSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/BiEllipticSpec"
+                },
+                {
+                  "$ref": "#/components/schemas/PlaneChangeSpec"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "bi_elliptic": "#/components/schemas/BiEllipticSpec",
+                  "hohmann": "#/components/schemas/HohmannSpec",
+                  "plane_change": "#/components/schemas/PlaneChangeSpec"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Strategies"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "initial",
+          "target",
+          "strategies"
+        ],
+        "title": "CompareRequest"
+      },
+      "CompareResponse": {
+        "properties": {
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyOutcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "lowest_delta_v_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Delta V Key"
+          },
+          "shortest_time_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortest Time Key"
+          },
+          "reference_orbits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceOrbits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcomes",
+          "lowest_delta_v_key",
+          "shortest_time_key",
+          "reference_orbits",
+          "model"
+        ],
+        "title": "CompareResponse"
+      },
+      "ConicElements": {
+        "properties": {
+          "semi_major_axis_m": {
+            "type": "number",
+            "title": "Semi Major Axis M"
+          },
+          "eccentricity": {
+            "type": "number",
+            "title": "Eccentricity"
+          },
+          "inclination_deg": {
+            "type": "number",
+            "title": "Inclination Deg"
+          },
+          "raan_deg": {
+            "type": "number",
+            "title": "Raan Deg"
+          },
+          "arg_periapsis_deg": {
+            "type": "number",
+            "title": "Arg Periapsis Deg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semi_major_axis_m",
+          "eccentricity",
+          "inclination_deg",
+          "raan_deg",
+          "arg_periapsis_deg"
+        ],
+        "title": "ConicElements"
+      },
       "DependencyVersion": {
         "properties": {
           "name": {
@@ -67,6 +761,73 @@
         ],
         "title": "DependencyVersion",
         "description": "An installed dependency and its version."
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "loc"
+        ],
+        "title": "ErrorOut"
+      },
+      "FeatureModel": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "dynamics": {
+            "type": "string",
+            "title": "Dynamics"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "not_modeled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Modeled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "dynamics",
+          "assumptions",
+          "not_modeled"
+        ],
+        "title": "FeatureModel"
       },
       "HealthResponse": {
         "properties": {
@@ -112,6 +873,897 @@
         ],
         "title": "HealthResponse",
         "description": "Health of the ORBITAL API."
+      },
+      "HohmannRequest": {
+        "properties": {
+          "initial": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "description": "Right ascension of the ascending node, shared by both orbits (degrees).",
+            "default": 0.0
+          },
+          "include_trajectory": {
+            "type": "boolean",
+            "title": "Include Trajectory",
+            "description": "Include sampled ECI positions for drawing the maneuver.",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "initial",
+          "target"
+        ],
+        "title": "HohmannRequest",
+        "description": "Coplanar transfer: both orbits must have the same inclination."
+      },
+      "HohmannSpec": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "hohmann",
+            "title": "Kind"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "HohmannSpec"
+      },
+      "ModelCard": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "frame": {
+            "type": "string",
+            "title": "Frame"
+          },
+          "constants": {
+            "items": {
+              "$ref": "#/components/schemas/ModelConstant"
+            },
+            "type": "array",
+            "title": "Constants"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureModel"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "validity_limits": {
+            "items": {
+              "$ref": "#/components/schemas/ValidityLimit"
+            },
+            "type": "array",
+            "title": "Validity Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "disclaimer",
+          "frame",
+          "constants",
+          "features",
+          "validity_limits"
+        ],
+        "title": "ModelCard"
+      },
+      "ModelConstant": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "symbol",
+          "value",
+          "unit",
+          "source"
+        ],
+        "title": "ModelConstant"
+      },
+      "ModelInfo": {
+        "properties": {
+          "dynamics": {
+            "type": "string",
+            "title": "Dynamics"
+          },
+          "frame": {
+            "type": "string",
+            "title": "Frame"
+          },
+          "central_body": {
+            "$ref": "#/components/schemas/CentralBody"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array",
+            "title": "Notices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dynamics",
+          "frame",
+          "central_body",
+          "assumptions",
+          "notices"
+        ],
+        "title": "ModelInfo",
+        "description": "The physical model behind a result: show it next to the numbers."
+      },
+      "Notice": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "Notice",
+        "description": "Something the user should know about a result. Never an error."
+      },
+      "OrbitElements": {
+        "properties": {
+          "semi_major_axis_m": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Semi Major Axis M",
+            "examples": [
+              6798137.0
+            ]
+          },
+          "eccentricity": {
+            "type": "number",
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Eccentricity",
+            "examples": [
+              0.0005
+            ]
+          },
+          "inclination_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Inclination Deg",
+            "default": 0.0
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "default": 0.0
+          },
+          "arg_periapsis_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Arg Periapsis Deg",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "semi_major_axis_m",
+          "eccentricity"
+        ],
+        "title": "OrbitElements",
+        "description": "Classical elements of a closed Earth orbit."
+      },
+      "OrbitProperties": {
+        "properties": {
+          "period_s": {
+            "type": "number",
+            "title": "Period S"
+          },
+          "mean_motion_rad_s": {
+            "type": "number",
+            "title": "Mean Motion Rad S"
+          },
+          "periapsis_radius_m": {
+            "type": "number",
+            "title": "Periapsis Radius M"
+          },
+          "apoapsis_radius_m": {
+            "type": "number",
+            "title": "Apoapsis Radius M"
+          },
+          "periapsis_altitude_m": {
+            "type": "number",
+            "title": "Periapsis Altitude M"
+          },
+          "apoapsis_altitude_m": {
+            "type": "number",
+            "title": "Apoapsis Altitude M"
+          },
+          "periapsis_speed_ms": {
+            "type": "number",
+            "title": "Periapsis Speed Ms"
+          },
+          "apoapsis_speed_ms": {
+            "type": "number",
+            "title": "Apoapsis Speed Ms"
+          },
+          "specific_energy_j_kg": {
+            "type": "number",
+            "title": "Specific Energy J Kg"
+          },
+          "specific_angular_momentum_m2_s": {
+            "type": "number",
+            "title": "Specific Angular Momentum M2 S"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrbitState"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_s",
+          "mean_motion_rad_s",
+          "periapsis_radius_m",
+          "apoapsis_radius_m",
+          "periapsis_altitude_m",
+          "apoapsis_altitude_m",
+          "periapsis_speed_ms",
+          "apoapsis_speed_ms",
+          "specific_energy_j_kg",
+          "specific_angular_momentum_m2_s",
+          "state"
+        ],
+        "title": "OrbitProperties"
+      },
+      "OrbitPropertiesRequest": {
+        "properties": {
+          "elements": {
+            "$ref": "#/components/schemas/OrbitElements"
+          },
+          "true_anomaly_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "True Anomaly Deg",
+            "description": "Where on the orbit to report the state (degrees).",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "elements"
+        ],
+        "title": "OrbitPropertiesRequest"
+      },
+      "OrbitPropertiesResponse": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/OrbitProperties"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "model"
+        ],
+        "title": "OrbitPropertiesResponse"
+      },
+      "OrbitSampleRequest": {
+        "properties": {
+          "elements": {
+            "$ref": "#/components/schemas/OrbitElements"
+          },
+          "max_turn_deg": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.25,
+            "title": "Max Turn Deg",
+            "description": "Largest change of direction between consecutive samples (degrees).",
+            "default": 2.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "elements"
+        ],
+        "title": "OrbitSampleRequest"
+      },
+      "OrbitSampleResponse": {
+        "properties": {
+          "period_s": {
+            "type": "number",
+            "title": "Period S"
+          },
+          "polyline": {
+            "$ref": "#/components/schemas/PolylineOut",
+            "description": "One full orbit, starting at periapsis."
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_s",
+          "polyline",
+          "model"
+        ],
+        "title": "OrbitSampleResponse"
+      },
+      "OrbitState": {
+        "properties": {
+          "true_anomaly_deg": {
+            "type": "number",
+            "title": "True Anomaly Deg"
+          },
+          "position_m": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Position M"
+          },
+          "velocity_ms": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Velocity Ms"
+          },
+          "radius_m": {
+            "type": "number",
+            "title": "Radius M"
+          },
+          "altitude_m": {
+            "type": "number",
+            "title": "Altitude M"
+          },
+          "speed_ms": {
+            "type": "number",
+            "title": "Speed Ms"
+          },
+          "flight_path_angle_deg": {
+            "type": "number",
+            "title": "Flight Path Angle Deg"
+          },
+          "time_since_periapsis_s": {
+            "type": "number",
+            "title": "Time Since Periapsis S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "true_anomaly_deg",
+          "position_m",
+          "velocity_ms",
+          "radius_m",
+          "altitude_m",
+          "speed_ms",
+          "flight_path_angle_deg",
+          "time_since_periapsis_s"
+        ],
+        "title": "OrbitState"
+      },
+      "PlaneChangeRequest": {
+        "properties": {
+          "initial": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "target": {
+            "$ref": "#/components/schemas/CircularOrbit"
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "description": "Right ascension of the ascending node, shared by both orbits (degrees).",
+            "default": 0.0
+          },
+          "include_trajectory": {
+            "type": "boolean",
+            "title": "Include Trajectory",
+            "description": "Include sampled ECI positions for drawing the maneuver.",
+            "default": true
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "separate",
+              "combined_at_apoapsis"
+            ],
+            "title": "Strategy",
+            "description": "`combined_at_apoapsis`: merge the plane change with the burn at the transfer's apoapsis. `separate`: its own burn on the larger circular orbit.",
+            "default": "combined_at_apoapsis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "initial",
+          "target"
+        ],
+        "title": "PlaneChangeRequest",
+        "description": "Transfer with an inclination change; the orbits' inclinations must differ."
+      },
+      "PlaneChangeSpec": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "plane_change",
+            "title": "Kind"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "separate",
+              "combined_at_apoapsis"
+            ],
+            "title": "Strategy",
+            "default": "combined_at_apoapsis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "PlaneChangeSpec"
+      },
+      "PolylineOut": {
+        "properties": {
+          "t_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "T S",
+            "description": "Seconds from the start of this polyline."
+          },
+          "positions_m": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Positions M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t_s",
+          "positions_m"
+        ],
+        "title": "PolylineOut",
+        "description": "ECI positions for drawing, rounded to the millimeter."
+      },
+      "ReferenceOrbits": {
+        "properties": {
+          "frame": {
+            "type": "string",
+            "const": "ECI",
+            "title": "Frame",
+            "default": "ECI"
+          },
+          "initial_orbit": {
+            "$ref": "#/components/schemas/PolylineOut"
+          },
+          "target_orbit": {
+            "$ref": "#/components/schemas/PolylineOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "initial_orbit",
+          "target_orbit"
+        ],
+        "title": "ReferenceOrbits"
+      },
+      "StrategyOutcome": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hohmann",
+              "bi_elliptic",
+              "plane_change"
+            ],
+            "title": "Kind"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransferResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transfer_arcs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PolylineOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer Arcs"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this strategy cannot be computed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind"
+        ],
+        "title": "StrategyOutcome"
+      },
+      "SweepBaseline": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "hohmann",
+              "plane_change",
+              "pure_plane_change"
+            ],
+            "title": "Strategy"
+          },
+          "delta_v_total_ms": {
+            "type": "number",
+            "title": "Delta V Total Ms"
+          },
+          "time_of_flight_s": {
+            "type": "number",
+            "title": "Time Of Flight S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "delta_v_total_ms",
+          "time_of_flight_s"
+        ],
+        "title": "SweepBaseline"
+      },
+      "SweepPoint": {
+        "properties": {
+          "intermediate_radius_m": {
+            "type": "number",
+            "title": "Intermediate Radius M"
+          },
+          "delta_v_total_ms": {
+            "type": "number",
+            "title": "Delta V Total Ms"
+          },
+          "time_of_flight_s": {
+            "type": "number",
+            "title": "Time Of Flight S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "intermediate_radius_m",
+          "delta_v_total_ms",
+          "time_of_flight_s"
+        ],
+        "title": "SweepPoint"
+      },
+      "TransferResponse": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/TransferResult"
+          },
+          "trajectory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransferTrajectory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "trajectory",
+          "model"
+        ],
+        "title": "TransferResponse"
+      },
+      "TransferResult": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "hohmann",
+              "bi_elliptic",
+              "plane_change",
+              "pure_plane_change"
+            ],
+            "title": "Strategy"
+          },
+          "plane_change_strategy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "separate",
+                  "combined_at_apoapsis"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plane Change Strategy"
+          },
+          "intermediate_radius_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intermediate Radius M"
+          },
+          "delta_v_total_ms": {
+            "type": "number",
+            "title": "Delta V Total Ms"
+          },
+          "time_of_flight_s": {
+            "type": "number",
+            "title": "Time Of Flight S",
+            "description": "From the first burn to the last."
+          },
+          "burns": {
+            "items": {
+              "$ref": "#/components/schemas/BurnOut"
+            },
+            "type": "array",
+            "title": "Burns"
+          },
+          "coasts": {
+            "items": {
+              "$ref": "#/components/schemas/CoastOut"
+            },
+            "type": "array",
+            "title": "Coasts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy",
+          "plane_change_strategy",
+          "intermediate_radius_m",
+          "delta_v_total_ms",
+          "time_of_flight_s",
+          "burns",
+          "coasts"
+        ],
+        "title": "TransferResult"
+      },
+      "TransferTrajectory": {
+        "properties": {
+          "frame": {
+            "type": "string",
+            "const": "ECI",
+            "title": "Frame",
+            "default": "ECI"
+          },
+          "initial_orbit": {
+            "$ref": "#/components/schemas/PolylineOut"
+          },
+          "target_orbit": {
+            "$ref": "#/components/schemas/PolylineOut"
+          },
+          "transfer_arcs": {
+            "items": {
+              "$ref": "#/components/schemas/PolylineOut"
+            },
+            "type": "array",
+            "title": "Transfer Arcs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "initial_orbit",
+          "target_orbit",
+          "transfer_arcs"
+        ],
+        "title": "TransferTrajectory"
+      },
+      "ValidityLimit": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ],
+            "title": "Severity"
+          },
+          "condition": {
+            "type": "string",
+            "title": "Condition"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "condition",
+          "explanation"
+        ],
+        "title": "ValidityLimit"
       }
     }
   }

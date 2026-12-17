@@ -101,7 +101,14 @@ planetary elements, valid 1800–2050), `transform_frames`,
    favor of `input_schema`.
    ORBITAL pins exact versions and keeps an adapter layer, so the backend
    could be replaced.
-9. **Its LLM features use OpenAI/LiteLLM.** ORBITAL does not use them; it
+9. **Two naming traps found while building M1.** `hohmann_transfer`
+   returns *signed* Δv (negative for each burn of a descending transfer),
+   and `calculate_orbit_properties` names apsis **altitudes**
+   `apoapsis_m`/`periapsis_m`, returning a negative periapsis without
+   complaint when the orbit dips below the surface. ORBITAL reports
+   magnitudes, computes radii itself, and pins both behaviors in
+   `tests/test_dependency_gate.py`.
+10. **Its LLM features use OpenAI/LiteLLM.** ORBITAL does not use them; it
    calls Claude directly.
 
 **Conclusion:** use aerospace-mcp as a **pinned computational dependency
@@ -201,11 +208,13 @@ graph LR
 services/api/
   src/orbital/
     core/        # physics domain: wraps aerospace-mcp, adds maneuvers, assumptions
-      constants.py   # re-exports aerospace-mcp constants (single source)
+      constants.py   # re-exports aerospace-mcp constants (single source) + limits
+      kepler.py      # conic geometry, anomalies, drawing samples
+      maneuvers.py   # hohmann (delegated), bi_elliptic, plane changes
+      validity.py    # guards: perigee > 100 km, inside Earth SOI, notices
+      model_card.py  # assumptions and limits (single source for /v1/model-card)
       models.py      # Pydantic I/O with units and bounds
-      maneuvers.py   # hohmann (delegated), bi_elliptic, plane_change, combined
-      compare.py     # strategy comparison engine
-      validity.py    # guards: perigee > 100 km, inside Earth SOI, etc.
+      service.py     # request -> response: guards, physics, trajectories, comparison
     api/         # FastAPI routers (thin)
     mcp_server/  # orbital-mcp: FastMCP tools built on core
     assistant/   # Claude loop, MCP bridge, SSE, prompts
@@ -221,6 +230,7 @@ display):
 | POST | `/v1/orbits/sample` | Elements → sampled ECI positions for drawing (two-body) |
 | POST | `/v1/maneuvers/hohmann` | Circular → circular coplanar transfer |
 | POST | `/v1/maneuvers/bi-elliptic` | Three-burn transfer for a given r_b |
+| POST | `/v1/maneuvers/bi-elliptic/sweep` | Δv and flight time across r_b, from the larger radius to Earth's SOI (data for the trade chart) |
 | POST | `/v1/maneuvers/plane-change` | Pure or combined with a transfer burn |
 | POST | `/v1/maneuvers/compare` | Several strategies → table + trajectories + Δv/TOF trade data |
 | GET | `/v1/model-card` | Constants, assumptions and validity limits (feeds the UI and the assistant) |
@@ -229,16 +239,27 @@ Every maneuver response has this shape:
 
 ```jsonc
 {
-  "result": { "delta_v_total_ms": 3892.55, "burns": [ ... ], "tof_s": 18990.0 },
-  "trajectory": { "frame": "ECI", "samples": [ ... ] },
+  "result": {
+    "strategy": "hohmann",
+    "delta_v_total_ms": 3892.554, "time_of_flight_s": 18990.13,
+    "burns": [{ "role": "departure", "delta_v_ms": 2425.73, "position_m": [...], "delta_v_vector_ms": [...], ... }, ...],
+    "coasts": [{ "start_time_s": 0, "duration_s": 18990.13, "elements": { ... } }]
+  },
+  "trajectory": { "frame": "ECI", "initial_orbit": {...}, "target_orbit": {...}, "transfer_arcs": [{ "t_s": [...], "positions_m": [...] }] },
   "model": {
     "dynamics": "two-body, impulsive burns",
-    "central_body": { "mu_m3s2": 3.986004418e14, "radius_m": 6378137.0 },
-    "assumptions": ["coplanar circular orbits", "no finite-burn or gravity losses"],
-    "warnings": ["r2/r1 = 6.31: Hohmann is optimal here (bi-elliptic only wins above 11.94)"]
+    "central_body": { "name": "Earth", "mu_m3s2": 3.986004418e14, "radius_m": 6378137.0 },
+    "assumptions": ["Two-body: Earth is a point mass.", "Impulsive burns: ...", ...],
+    "notices": [{ "code": "moon_ignored", "severity": "warning", "message": "..." }]
   }
 }
 ```
+
+Errors, whether a malformed request or a physical limit, are HTTP 422 in
+FastAPI's validation-error shape: `{"detail": [{"type", "loc", "msg"}]}`,
+where `type` is a stable code such as `outside_earth_soi` and `loc` names
+the field. In a comparison, a strategy that cannot be computed carries its
+own `error` while the others still return results.
 
 ---
 

@@ -35,13 +35,22 @@ applied. The UI shows them on the result card.
 |---|---|---|---|
 | Orbit properties, drawing and animation | Two-body Keplerian | Point-mass Earth; osculating elements are constant | J2 precession, drag, Sun and Moon gravity |
 | Hohmann transfer | Two-body, two impulses | Coplanar **circular** initial and final orbits; instantaneous burns at the apsides | Finite burn duration and gravity losses; launch; plane change |
-| Bi-elliptic transfer | Two-body, three impulses | As for Hohmann; intermediate apoapsis r_b chosen by the user | Same; also, a large r_b leaves Earth's sphere of influence (§3) |
-| Plane change | Impulsive rotation of the velocity vector | Burn at the line of nodes; "combined" means the plane change merges with the apoapsis burn | The optimal split of the plane change between both burns (a later milestone) |
+| Bi-elliptic transfer | Two-body, three impulses | As for Hohmann; intermediate apoapsis r_b chosen by the user (r_b ≥ the larger radius); any plane change is combined with the burn at r_b, where the spacecraft is slowest | Same; also, a large r_b leaves Earth's sphere of influence (§3) |
+| Plane change | Impulsive rotation of the velocity vector | Burn at a node. `combined_at_apoapsis`: merged with the burn at the transfer's apoapsis (the arrival burn when climbing, the departure burn when descending). `separate`: its own burn on the larger circular orbit. Equal radii: a single burn, Δv = 2 v sin(Δi/2) | The optimal split of the plane change between both burns (a later milestone) |
 | Comparison of strategies | As for each strategy | Same central body and constants for all | Operational constraints (eclipses, ground-station passes, launch windows) |
 | J2 propagation (later milestone) | Point mass + J2, fixed-step RK4 | ECI frame tied to the IAU-1982 GMST rotation | Higher harmonics, drag, solar radiation pressure, third bodies |
 | Ground tracks (later milestone) | Uses J2 propagation | Spherical Earth; geocentric latitude; altitude above the equatorial radius; no precession, nutation or polar motion | At the surface, geodetic latitude differs from geocentric latitude by up to about 0.19° |
 | Interplanetary (later milestone) | Patched conic + Lambert | JPL approximate planetary elements (valid 1800–2050); UTC used as the dynamical time scale | Departure and arrival hyperbolas inside each planet's sphere of influence, n-body effects |
 | Propellant mass (later milestone) | Tsiolkovsky rocket equation | User-supplied Isp; impulsive Δv | Staging, finite burns, boil-off |
+
+**Transfer geometry.** Both circular orbits share the line of nodes (the
+same RAAN Ω). The spacecraft departs at the ascending node (argument of
+latitude u = 0) at t = 0, and every burn happens at a node (u = 0° or
+180°), so a plane change rotates the orbit about the line of nodes and the
+Δv depends only on |Δi|. Reported times run from the first burn to the
+last. A bi-elliptic transfer whose r_b equals the larger radius degenerates:
+one of its two half-ellipses is that circle, so it matches the Hohmann Δv
+but coasts an extra half revolution.
 
 **Frames and time.** The inertial frame is Earth-centered and treated as
 J2000/GCRF, without precession or nutation. The Earth's rotation in the 3D
@@ -53,17 +62,22 @@ view uses GMST (IAU-1982) evaluated at the scenario's UTC epoch.
 
 The backend checks every request against these limits and attaches
 warnings or errors to the result. The assistant receives the same
-messages.
+messages. Errors are HTTP 422 responses whose `type` is the code below;
+notices travel in the result's `model.notices`. The code that applies them
+is `services/api/src/orbital/core/validity.py`, and `GET /v1/model-card`
+lists them; a test fails if the two disagree.
 
 | Condition | Behavior | Why |
 |---|---|---|
-| Periapsis altitude < 100 km | **Error** | The orbit enters the dense atmosphere or hits the surface |
-| Periapsis altitude 100–300 km | Warning: "drag would decay this orbit; not modeled" | Drag dominates lifetime there |
-| Any apoapsis or r_b > 924,500 km (Earth's SOI) | **Error** for Earth-centered two-body results | The Sun's gravity dominates; the model no longer applies |
-| Apoapsis > 200,000 km | Warning: "Sun and Moon perturbations are significant; not modeled" | The two-body accuracy degrades well before the SOI |
-| Hohmann r₂/r₁ > 11.94 | Hint: "a bi-elliptic transfer can use less Δv" | Classical result (§4.2) |
-| Transfer to lunar distance | Warning: "the Moon's gravity is ignored; this is an Earth-centered two-body ellipse, not a lunar transfer" | Avoids implying a real trans-lunar trajectory |
-| RK4 energy drift > 10⁻⁶ (relative) | Warning, with a suggestion to shorten the time step | Integrator health is shown to the user |
+| Periapsis altitude < 100 km | **Error** (`below_minimum_altitude`) | The orbit enters the dense atmosphere or hits the surface |
+| Periapsis altitude 100–300 km | Warning (`atmospheric_drag`): "drag would decay this orbit; not modeled" | Drag dominates lifetime there |
+| Any apoapsis or r_b > 924,500 km (Earth's SOI) | **Error** (`outside_earth_soi`) for Earth-centered two-body results | The Sun's gravity dominates; the model no longer applies |
+| Any radius > 200,000 km | Warning (`third_body_perturbations`): "Sun and Moon perturbations are significant; not modeled" | The two-body accuracy degrades well before the SOI |
+| A bi-elliptic transfer with r_b at the edge of the SOI needs less Δv than the best two-impulse transfer | Hint (`bi_elliptic_cheaper_available`), with the Δv saved and the flight times | Computed for the actual orbits, not from the r₂/r₁ > 11.94 rule of thumb, so it also covers plane changes and stays inside the SOI |
+| Any radius > 290,000 km (lunar perigee minus the Moon's sphere of influence) | Warning (`moon_ignored`): "the Moon's gravity is ignored; this is an Earth-centered ellipse, not a lunar transfer" | Avoids implying a real trans-lunar trajectory |
+| Every bi-elliptic result | Info (`bi_elliptic_comparison`): Δv and time against the best two-impulse transfer | The trade-off is the point of the maneuver |
+| A separate plane change | Info (`combined_plane_change_cheaper`): what combining would save | Teaching point (§4.3) |
+| RK4 energy drift > 10⁻⁶ (relative), from M5 | Warning, with a suggestion to shorten the time step | Integrator health is shown to the user |
 
 ---
 
@@ -78,21 +92,28 @@ messages.
 2. **An independent re-derivation.** For each maneuver, the tests compare
    ORBITAL's result with a second closed-form implementation written
    from the textbook equations, not by calling aerospace-mcp twice.
-3. **Property tests**: elements → state → elements round trips; specific
-   energy and angular momentum conserved under two-body propagation;
-   Hohmann Δv symmetric under swapping r₁ and r₂; bi-elliptic converging
-   to Hohmann as r_b → r₂.
+3. **Property tests** (Hypothesis, over every valid radius, inclination and
+   eccentricity): state vectors agree with aerospace-mcp's independent
+   implementation; specific energy and angular momentum match the conic;
+   each burn's closed-form Δv equals |v_after − v_before| computed from the
+   orbits on either side of it; Hohmann Δv is symmetric under swapping r₁
+   and r₂; a combined plane change never costs more than a separate one;
+   bi-elliptic with r_b at the larger radius equals the best two-impulse Δv;
+   drawing samples never turn more than the requested angle.
 4. **A parity test for the browser animator.** TypeScript Kepler positions
    must match backend samples within 1 m over 10 orbits.
 5. **Upgrade gate.** Bumping `aerospace-mcp` or `fastmcp` requires every
    golden vector to pass.
 
-### 4.2 Reference values (already verified)
+### 4.2 Reference values
 
-I computed these during the architecture analysis with the
-`aerospace-mcp` 0.2.0 wheel and with independent closed-form code. They
-become the first golden vectors. Unless noted, orbits are circular, the
-altitude is above R⊕, and GEO is r = 42,164 km.
+These are the golden vectors in `packages/golden/transfers.json`,
+derived by `packages/golden/derive.py` from closed forms alone. CI runs
+each one against the implementation named in the file: aerospace-mcp for
+Hohmann, period and J2 cases, ORBITAL's core for bi-elliptic, plane-change
+and validity cases (and the API's Hohmann and period endpoints, which wrap
+aerospace-mcp). Unless noted, orbits are circular, the altitude is above
+R⊕, and GEO is r = 42,164 km.
 
 | Case | Expected | Check |
 |---|---|---|
@@ -104,6 +125,11 @@ altitude is above R⊕, and GEO is r = 42,164 km.
 | Bi-elliptic crossover (r_b → ∞) | Beats Hohmann when r₂/r₁ > **11.94** | Bisection on the closed form |
 | Bi-elliptic beats Hohmann for every r_b > r₂ | When r₂/r₁ > **15.58** | Numerical scan |
 | 300 km, i = 28.5° → GEO, i = 0° | Hohmann then a separate plane change at GEO: **5406.2 m/s**. Plane change combined with the apoapsis burn: **4256.0 m/s**. | Closed form |
+| The same, descending: GEO, i = 0° → 300 km, i = 28.5° | Same totals; the separate plane change happens at GEO before departure, the combined one with the departure burn | Closed form |
+| Hohmann GEO → 300 km | Δv₁ 1466.824, Δv₂ 2425.730 m/s, Σ 3892.554 m/s | aerospace-mcp reports these signed (negative); ORBITAL reports magnitudes |
+| Pure plane change of 28.5° at 300 km | **3803.4 m/s** (2 v sin(Δi/2)) | Closed form |
+| Bi-elliptic 300 km, i = 28.5° → GEO, r_b = 100,000 km, plane change at r_b | Σ 4401.6 m/s, TOF 43.2 h | Closed form. 146 m/s more than the combined Hohmann. |
+| Departure orbit at 90 km | **Must be rejected** (`below_minimum_altitude`) | Validity guard |
 | ISS-like orbit, a = R⊕ + 420 km, e = 0.0005 | Period **92.97 min** | Library |
 | Same orbit, i = 51.64°, J2, 1 day at 30 s steps | RAAN drift: propagated −4.961°, secular theory −4.947° | Library vs theory. The 0.3% gap comes from osculating vs mean elements, so the tolerance is 1%. |
 

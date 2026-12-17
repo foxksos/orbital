@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import health
+from orbital.api import errors, health, v1
 from orbital.dependencies import native_core_ok
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(health.router)
+    app.include_router(v1.router)
+    errors.install(app)
     return app
 
 

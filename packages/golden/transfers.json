@@ -119,7 +119,8 @@
         "delta_v1_ms": 2425.729908946305,
         "delta_v2_ms": 1466.8244779445927,
         "delta_v3_ms": 1513.6784616064942,
-        "delta_v_total_ms": 5406.232848497391
+        "delta_v_total_ms": 5406.232848497391,
+        "tof_s": 18990.13173812482
       },
       "tolerance": {
         "abs": 1e-06
@@ -140,7 +141,129 @@
       "expected": {
         "delta_v1_ms": 2425.729908946305,
         "delta_v2_ms": 1830.2261926759907,
-        "delta_v_total_ms": 4255.956101622296
+        "delta_v_total_ms": 4255.956101622296,
+        "tof_s": 18990.13173812482
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "hohmann-geo-leo300-descending",
+      "kind": "hohmann",
+      "description": "Hohmann transfer down from GEO radius to a 300 km circular orbit",
+      "inputs": {
+        "r1_m": 42164000.0,
+        "r2_m": 6678137.0
+      },
+      "implemented_by": "aerospace-mcp",
+      "source": "vis-viva closed form",
+      "expected": {
+        "delta_v1_ms": 1466.8244779445927,
+        "delta_v2_ms": 2425.729908946305,
+        "delta_v_total_ms": 3892.5543868908976,
+        "tof_s": 18990.13173812482
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "hohmann-below-minimum-altitude",
+      "kind": "hohmann",
+      "description": "Departure orbit at 90 km altitude: must be rejected",
+      "inputs": {
+        "r1_m": 6468137.0,
+        "r2_m": 42164000.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "validity guard, docs/SCIENCE.md \u00a73",
+      "expected_error": "below_minimum_altitude"
+    },
+    {
+      "id": "plane-change-geo-leo300-i28.5-combined-descending",
+      "kind": "plane_change",
+      "description": "Equatorial GEO down to 300 km at i = 28.5\u00b0: plane change combined with the departure burn (the transfer's apoapsis)",
+      "inputs": {
+        "r1_m": 42164000.0,
+        "r2_m": 6678137.0,
+        "inclination_change_deg": 28.5,
+        "strategy": "combined_at_apoapsis"
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva + law of cosines closed form",
+      "expected": {
+        "delta_v1_ms": 1830.2261926759907,
+        "delta_v2_ms": 2425.729908946305,
+        "delta_v_total_ms": 4255.956101622296,
+        "tof_s": 18990.13173812482
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "plane-change-geo-leo300-i28.5-separate-descending",
+      "kind": "plane_change",
+      "description": "Equatorial GEO down to 300 km at i = 28.5\u00b0: separate plane change at GEO first",
+      "inputs": {
+        "r1_m": 42164000.0,
+        "r2_m": 6678137.0,
+        "inclination_change_deg": 28.5,
+        "strategy": "separate"
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva + velocity rotation closed form",
+      "expected": {
+        "delta_v1_ms": 1513.6784616064942,
+        "delta_v2_ms": 1466.8244779445927,
+        "delta_v3_ms": 2425.729908946305,
+        "delta_v_total_ms": 5406.232848497391,
+        "tof_s": 18990.13173812482
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "plane-change-pure-leo300-i28.5",
+      "kind": "plane_change",
+      "description": "Pure plane change of 28.5\u00b0 on a 300 km circular orbit",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 6678137.0,
+        "inclination_change_deg": 28.5,
+        "strategy": "combined_at_apoapsis"
+      },
+      "implemented_by": "orbital-core",
+      "source": "velocity rotation: dv = 2 v sin(di/2)",
+      "expected": {
+        "delta_v1_ms": 3803.4426445564495,
+        "delta_v_total_ms": 3803.4426445564495,
+        "tof_s": 0.0
+      },
+      "tolerance": {
+        "abs": 1e-06
+      }
+    },
+    {
+      "id": "bi-elliptic-leo300-i28.5-geo-rb100000km",
+      "kind": "bi_elliptic",
+      "description": "300 km at i = 28.5\u00b0 to equatorial GEO through r_b = 100,000 km, plane change at r_b",
+      "inputs": {
+        "r1_m": 6678137.0,
+        "r2_m": 42164000.0,
+        "rb_m": 100000000.0,
+        "inclination_change_deg": 28.5
+      },
+      "implemented_by": "orbital-core",
+      "source": "vis-viva + law of cosines closed form",
+      "expected": {
+        "delta_v1_ms": 2852.6038967875193,
+        "delta_v2_ms": 976.8320314261626,
+        "delta_v3_ms": 572.1859458885347,
+        "delta_v_total_ms": 4401.621874102217,
+        "tof_s": 155600.29811912536
       },
       "tolerance": {
         "abs": 1e-06

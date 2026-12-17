@@ -23,8 +23,11 @@ from orbital.dependencies import AEROSPACE_MCP_ALLOWLIST
 def test_hohmann_matches_golden(case: GoldenCase) -> None:
     result = orbits.hohmann_transfer(case.inputs["r1_m"], case.inputs["r2_m"])
 
-    assert result["delta_v1_ms"] == case.approx("delta_v1_ms")
-    assert result["delta_v2_ms"] == case.approx("delta_v2_ms")
+    # Upstream signs the burns (negative when descending); ORBITAL reports magnitudes.
+    descending = case.inputs["r2_m"] < case.inputs["r1_m"]
+    assert (result["delta_v1_ms"] < 0) == descending
+    assert abs(result["delta_v1_ms"]) == case.approx("delta_v1_ms")
+    assert abs(result["delta_v2_ms"]) == case.approx("delta_v2_ms")
     assert result["total_delta_v_ms"] == case.approx("delta_v_total_ms")
     assert result["transfer_time_s"] == case.approx("tof_s")
 
@@ -59,6 +62,16 @@ def test_j2_nodal_regression_matches_secular_theory(case: GoldenCase) -> None:
     raan_change = math.remainder(final.raan_deg - elements.raan_deg, 360.0)
 
     assert raan_change == case.approx("raan_change_deg")
+
+
+def test_orbit_properties_apsides_are_altitudes() -> None:
+    """Characterizes upstream naming: ``periapsis_m``/``apoapsis_m`` are altitudes above
+    R_EARTH, not radii, and a periapsis below the surface comes back negative without
+    complaint. ORBITAL computes radii itself and names fields unambiguously."""
+    elements = _elements({"semi_major_axis_m": 7_000_000.0, "eccentricity": 0.1})
+    properties = orbits.calculate_orbit_properties(elements)
+    assert properties.periapsis_m == pytest.approx(7_000_000.0 * 0.9 - orbits.R_EARTH)
+    assert properties.periapsis_m < 0
 
 
 def _mcp(call: Any) -> Any:
