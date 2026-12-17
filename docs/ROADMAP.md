@@ -40,7 +40,7 @@ spending on Claude tokens.
 
 ## Milestones
 
-### M0: Foundations (S): done, pending its first CI run
+### M0: Foundations (S): done
 - Monorepo scaffold: `apps/web` (Next.js, pnpm), `services/api`
   (FastAPI, uv), `packages/golden`.
 - Exact pins: `aerospace-mcp==0.2.0`, `fastmcp==4.2.10` (not upstream's
