@@ -78,8 +78,14 @@ const FIELD_BY_LOC: Record<string, keyof Scenario> = {
   intermediate_radius_m: "rbKm",
 };
 
-/** Which scenario field an API error location points at, if any. */
+/**
+ * Which scenario field an API error location points at, if any. Request errors
+ * start with "body"; a strategy's own error in a comparison starts with
+ * ["strategies", index] (for example the bi-elliptic r_b).
+ */
 export function fieldOf(loc: (string | number)[]): keyof Scenario | null {
-  const path = loc.filter((part) => part !== "body" && typeof part === "string").join(".");
-  return FIELD_BY_LOC[path] ?? null;
+  let parts = loc.filter((part) => part !== "body");
+  if (parts[0] === "strategies" && typeof parts[1] === "number") parts = parts.slice(2);
+  if (parts.some((part) => typeof part !== "string")) return null;
+  return FIELD_BY_LOC[parts.join(".")] ?? null;
 }

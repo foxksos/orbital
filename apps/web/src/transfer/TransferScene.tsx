@@ -12,11 +12,11 @@ import { Earth, EarthPlaceholder } from "@/viewer/Earth";
 import { placeLabel } from "@/viewer/labels";
 import { Polyline } from "@/viewer/Polyline";
 import { Starfield } from "@/viewer/Starfield";
-import { spacecraftLive } from "./live";
-import { type BurnGroup, spacecraftAt, type TrajectoryView } from "./trajectory";
+import { placeSpacecraft, SPACECRAFT_ID } from "./placement";
+import { type BurnGroup, type TrajectoryView } from "./trajectory";
 
 export type TransferCamera = "fit" | "earth" | "follow";
-export const SPACECRAFT_ID = "spacecraft";
+export { SPACECRAFT_ID };
 
 const MARKER_SCALE = 0.0045;
 const ARROW_SCALE = 0.075;
@@ -79,14 +79,7 @@ export function TransferScene(props: TransferSceneProps) {
     const { epochMs, elapsedS } = clock.getState();
     if (earth.current) earth.current.rotation.y = earthRotationY(gmstRad(epochMs + elapsedS * 1_000));
 
-    let p = positions.get(SPACECRAFT_ID);
-    if (view) {
-      const { state, phase } = spacecraftAt(view, elapsedS);
-      spacecraftLive.state = state;
-      spacecraftLive.phase = phase;
-      if (!p) positions.set(SPACECRAFT_ID, (p = new Vector3()));
-      p.set(...eciToScene(state.position_m));
-    }
+    const p = placeSpacecraft(positions, view, elapsedS);
     burnPositions.forEach((bp, k) => positions.set(`burn:${k}`, bp));
 
     const origin = world.current?.position;

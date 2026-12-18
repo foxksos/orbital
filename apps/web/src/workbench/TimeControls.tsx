@@ -19,7 +19,9 @@ export function TimeControls({ rates = RATES }: { rates?: readonly Rate[] }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (event.code !== "Space" || target?.closest("input, select, textarea, button")) return;
+      // Space on a control (including SVG chart points with role="button") is the control's.
+      const control = "input, select, textarea, button, a, [role='button'], [role='tab'], [role='radio']";
+      if (event.code !== "Space" || target?.closest(control)) return;
       event.preventDefault();
       clock.getState().toggle();
     };

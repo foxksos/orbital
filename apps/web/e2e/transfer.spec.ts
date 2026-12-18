@@ -44,6 +44,10 @@ test("scenario changes recompute, and invalid inputs show the API's explanation"
   await altitude.fill("90");
   await expect(page.getByRole("alert").filter({ hasText: "100 km" })).toBeVisible();
 
+  await altitude.fill("300");
+  await page.getByLabel("Bi-elliptic r_b, from Earth's center").fill("30000");
+  await expect(page.locator("#rb-error")).toContainText("at least the larger orbit radius");
+
   await page.getByRole("button", { name: "LEO → lunar distance" }).click();
   await expect(page.getByTestId("comparison").getByRole("row", { name: /Bi-elliptic/ })).toContainText("3,803.9 m/s");
   await expect(page.getByTestId("selected-strategy")).toContainText(/saves 133 m\/s/);
