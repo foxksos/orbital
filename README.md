@@ -4,8 +4,6 @@ An interactive, educational space-mission design environment. It combines
 orbital mechanics, scientific computing, 3D visualization and an AI
 aerospace engineering assistant.
 
-> ORBITAL is for education only. It is not mission-planning, navigation or
-> operations software.
 
 **Status:** milestones M0–M3 are done (the MVP without the AI assistant).
 - `/transfer`, the mission workbench: set up two circular orbits, compare
