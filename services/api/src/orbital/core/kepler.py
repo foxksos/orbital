@@ -58,6 +58,23 @@ def mean_from_eccentric(eccentric_anomaly: float, eccentricity: float) -> float:
     return eccentric_anomaly - eccentricity * math.sin(eccentric_anomaly)
 
 
+def eccentric_from_mean(mean_anomaly: float, eccentricity: float) -> float:
+    """Solve Kepler's equation for E on the same revolution as M (Newton's method).
+
+    The starting value M + 0.85 e sign(sin M) (Danby) converges in a few steps
+    for every closed orbit, including e close to 1.
+    """
+    e = eccentricity
+    m = math.remainder(mean_anomaly, TWO_PI)
+    eccentric = m + 0.85 * e * math.copysign(1.0, math.sin(m)) if e > 0 else m
+    for _ in range(50):
+        step = (eccentric - e * math.sin(eccentric) - m) / (1.0 - e * math.cos(eccentric))
+        eccentric -= step
+        if abs(step) < 1e-15:
+            break
+    return eccentric + (mean_anomaly - m)
+
+
 @dataclass(frozen=True, slots=True)
 class Conic:
     """A closed Earth-centered orbit, oriented in ECI by (i, Ω, ω)."""
@@ -168,6 +185,12 @@ class Conic:
 
     def state_at_latitude_arg(self, latitude_arg: float) -> tuple[Vec3, Vec3]:
         return self.state_at(self.true_anomaly_at(latitude_arg))
+
+    def state_at_time(self, mean_anomaly_at_epoch: float, t_s: float) -> tuple[Vec3, Vec3]:
+        """ECI position and velocity ``t_s`` after an epoch with mean anomaly M₀."""
+        mean = mean_anomaly_at_epoch + self.mean_motion_rad_s * t_s
+        eccentric = eccentric_from_mean(mean, self.eccentricity)
+        return self.state_at(true_from_eccentric(eccentric, self.eccentricity))
 
     def time_since_periapsis_s(self, true_anomaly: float) -> float:
         """Time from periapsis to ν, in [0, period)."""

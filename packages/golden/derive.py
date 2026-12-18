@@ -9,14 +9,17 @@ Run from the repository root:
 
     python3 packages/golden/derive.py
 
-It rewrites ``packages/golden/transfers.json``. Review the diff: a changed
-value means a changed equation or constant, never a formatting detail.
+It rewrites ``packages/golden/transfers.json`` (maneuvers) and
+``packages/golden/propagation.json`` (Kepler motion over time and Earth's
+sidereal angle). Review the diff: a changed value means a changed equation
+or constant, never a formatting detail.
 """
 
 from __future__ import annotations
 
 import json
 import math
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -353,7 +356,159 @@ def build() -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------- propagation
+
+J2000 = datetime(2000, 1, 1, 12, 0, 0, tzinfo=UTC)
+#: Published check value: Vallado, "Fundamentals of Astrodynamics and
+#: Applications", Example 3-5 (1992-08-20 12:14:00 UT1).
+VALLADO_EX_3_5_GMST_DEG = 152.578787810
+
+
+def solve_kepler(mean_anomaly: float, e: float) -> float:
+    """Eccentric anomaly E from M = E - e sin E (Newton's method)."""
+    m = math.remainder(mean_anomaly, 2.0 * math.pi)
+    eccentric = m + 0.85 * e * math.copysign(1.0, math.sin(m)) if e > 0 else m
+    for _ in range(50):
+        step = (eccentric - e * math.sin(eccentric) - m) / (1.0 - e * math.cos(eccentric))
+        eccentric -= step
+        if abs(step) < 1e-15:
+            break
+    return eccentric + (mean_anomaly - m)
+
+
+def kepler_state(elements: dict[str, float], t_s: float) -> tuple[list[float], list[float]]:
+    """ECI position (m) and velocity (m/s) at t_s after the epoch, two-body."""
+    a, e = elements["semi_major_axis_m"], elements["eccentricity"]
+    inc = math.radians(elements["inclination_deg"])
+    raan = math.radians(elements["raan_deg"])
+    argp = math.radians(elements["arg_periapsis_deg"])
+    n = math.sqrt(MU_EARTH / a**3)
+    eccentric = solve_kepler(math.radians(elements["mean_anomaly_at_epoch_deg"]) + n * t_s, e)
+    cos_e, sin_e = math.cos(eccentric), math.sin(eccentric)
+    root = math.sqrt(1.0 - e * e)
+    # Perifocal position and velocity, written in eccentric anomaly.
+    x, y = a * (cos_e - e), a * root * sin_e
+    e_dot = n / (1.0 - e * cos_e)
+    vx, vy = -a * sin_e * e_dot, a * root * cos_e * e_dot
+    co, so = math.cos(raan), math.sin(raan)
+    cw, sw = math.cos(argp), math.sin(argp)
+    ci, si = math.cos(inc), math.sin(inc)
+    p_axis = (co * cw - so * sw * ci, so * cw + co * sw * ci, sw * si)
+    q_axis = (-co * sw - so * cw * ci, -so * sw + co * cw * ci, cw * si)
+    position = [x * p_axis[k] + y * q_axis[k] for k in range(3)]
+    velocity = [vx * p_axis[k] + vy * q_axis[k] for k in range(3)]
+    return position, velocity
+
+
+def gmst_deg(utc_iso: str) -> float:
+    """Greenwich mean sidereal time, IAU-1982 (Vallado eq. 3-47), UT1 taken as UTC."""
+    moment = datetime.fromisoformat(utc_iso.replace("Z", "+00:00"))
+    centuries = (moment - J2000).total_seconds() / 86_400.0 / 36_525.0
+    seconds = (
+        67_310.54841
+        + (876_600.0 * 3_600.0 + 8_640_184.812866) * centuries
+        + 0.093104 * centuries**2
+        - 6.2e-6 * centuries**3
+    )
+    return (seconds / 240.0) % 360.0
+
+
+PROPAGATION_FRACTIONS = (0.0, 0.13, 0.5, 0.999, 1.0, 2.37, 3.5, 5.01, 7.77, 9.25, 10.0)
+
+
+def propagation_case(case_id: str, description: str, elements: dict[str, float]) -> dict[str, Any]:
+    period = orbit_period(elements["semi_major_axis_m"])
+    samples = []
+    for fraction in PROPAGATION_FRACTIONS:
+        t_s = fraction * period
+        position, velocity = kepler_state(elements, t_s)
+        samples.append({"t_s": t_s, "position_m": position, "velocity_ms": velocity})
+    return {
+        "id": case_id,
+        "description": description,
+        "elements": elements,
+        "period_s": period,
+        "tolerance": {"position_m": 1e-3, "velocity_ms": 1e-6},
+        "samples": samples,
+    }
+
+
+def build_propagation() -> dict[str, Any]:
+    vallado = gmst_deg("1992-08-20T12:14:00Z")
+    if abs(vallado - VALLADO_EX_3_5_GMST_DEG) > 1e-6:
+        raise AssertionError(f"GMST formula off: {vallado} vs {VALLADO_EX_3_5_GMST_DEG}")
+    kepler = [
+        propagation_case(
+            "iss-like",
+            "ISS-like orbit (420 km, nearly circular), 10 revolutions",
+            {
+                "semi_major_axis_m": R_EARTH + 420e3,
+                "eccentricity": 0.0005,
+                "inclination_deg": 51.64,
+                "raan_deg": 30.0,
+                "arg_periapsis_deg": 60.0,
+                "mean_anomaly_at_epoch_deg": 10.0,
+            },
+        ),
+        propagation_case(
+            "geo",
+            "Geostationary orbit, 10 revolutions",
+            {
+                "semi_major_axis_m": GEO_RADIUS_M,
+                "eccentricity": 0.0,
+                "inclination_deg": 0.0,
+                "raan_deg": 0.0,
+                "arg_periapsis_deg": 0.0,
+                "mean_anomaly_at_epoch_deg": 75.0,
+            },
+        ),
+        propagation_case(
+            "molniya",
+            "Molniya orbit (e = 0.74, i = 63.4°, ω = 270°), 10 revolutions",
+            {
+                "semi_major_axis_m": 26_600e3,
+                "eccentricity": 0.74,
+                "inclination_deg": 63.4,
+                "raan_deg": 100.0,
+                "arg_periapsis_deg": 270.0,
+                "mean_anomaly_at_epoch_deg": 0.0,
+            },
+        ),
+    ]
+    gmst_epochs = [
+        ("j2000", "2000-01-01T12:00:00Z", "J2000.0 epoch: 280.46061837° by definition"),
+        ("vallado-3-5", "1992-08-20T12:14:00Z", "Vallado Example 3-5: 152.578787810°"),
+        ("2026-solstice", "2026-12-21T20:50:00Z", "December 2026 solstice (approximate time)"),
+        ("2010-midyear", "2010-06-21T18:30:00Z", "Mid-2010"),
+        (
+            "2049-end",
+            "2049-12-31T23:59:59Z",
+            "Far from J2000, where the quadratic term matters most",
+        ),
+    ]
+    return {
+        "schema_version": 1,
+        "description": (
+            "Two-body Kepler motion over 10 revolutions and Greenwich mean sidereal time, "
+            "derived by packages/golden/derive.py. See docs/SCIENCE.md §4."
+        ),
+        "constants": {"mu_earth_m3s2": MU_EARTH},
+        "kepler": kepler,
+        "gmst": [
+            {
+                "id": gid,
+                "utc": utc,
+                "gmst_deg": gmst_deg(utc),
+                "tolerance_deg": 1e-9,
+                "source": f"IAU-1982 GMST (Vallado eq. 3-47), UT1 = UTC. {note}",
+            }
+            for gid, utc, note in gmst_epochs
+        ],
+    }
+
+
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parent / "transfers.json"
-    out.write_text(json.dumps(build(), indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out}")
+    here = Path(__file__).resolve().parent
+    for name, content in (("transfers.json", build()), ("propagation.json", build_propagation())):
+        (here / name).write_text(json.dumps(content, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {here / name}")
