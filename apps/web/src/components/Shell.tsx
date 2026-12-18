@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ApiStatusIndicator } from "./ApiStatusIndicator";
+import { NavLinks } from "./NavLinks";
 import styles from "./Shell.module.css";
 
 /** Top bar, main area and disclaimer shared by every page. */
@@ -12,6 +13,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className={styles.wordmark}>ORBITAL</span>
           <span className={styles.tagline}>Mission design environment</span>
         </Link>
+        <NavLinks />
         <Link href="/status" className={styles.statusLink} title="Systems check">
           <ApiStatusIndicator />
         </Link>

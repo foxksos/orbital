@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { R_EARTH_M } from "@/physics/constants";
 import { meanMotion, stateAtTime } from "@/physics/kepler";
 import { gmstRad } from "@/physics/time";
-import { createClock, initialEpochMs, MAX_FRAME_S, WINDOW_S } from "./clock";
+import { createClock, initialEpochMs, MAX_FRAME_S, rateToPlay, WINDOW_S } from "./clock";
 import { presetsAt } from "./presets";
 
 const EPOCH = Date.UTC(2026, 11, 18, 0, 0, 0);
@@ -43,6 +43,19 @@ describe("simulation clock", () => {
     expect(clock.getState().elapsedS).toBe(WINDOW_S);
     clock.getState().reset(EPOCH + 1000);
     expect(clock.getState()).toMatchObject({ epochMs: EPOCH + 1000, elapsedS: 0 });
+  });
+
+  it("takes a new window per scenario and picks a rate to play it", () => {
+    const clock = createClock(EPOCH);
+    clock.getState().seek(500);
+    clock.getState().setWindow(20_000, 1_000 as never);
+    expect(clock.getState()).toMatchObject({ windowS: 20_000, elapsedS: 0, playing: true });
+    clock.getState().seek(1e9);
+    expect(clock.getState().elapsedS).toBe(20_000);
+    expect(rateToPlay(18_990, 40)).toBe(600); // a LEO -> GEO Hohmann in ~32 s
+    expect(rateToPlay(3.4e6, 40)).toBe(100_000); // a 39-day bi-elliptic: as fast as offered
+    expect(rateToPlay(30, 40)).toBe(1);
+    expect(rateToPlay(30, 40, [60, 600])).toBe(60);
   });
 
   it("starts from ?epoch= when valid, else now rounded to the minute", () => {

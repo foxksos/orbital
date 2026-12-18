@@ -182,7 +182,7 @@ graph LR
 | Framework | Next.js (App Router) + TypeScript (strict) | As proposed. The workbench is client-heavy, so the 3D route is a client component. |
 | 3D | three.js via **React Three Fiber**, with three.js's own add-ons for camera controls and wide lines | Declarative scene graph that matches React state. drei was left out: its dependency tree is large and the viewer needs only two add-ons ([ADR 0004](adr/0004-3d-stack.md)). |
 | State | Zustand (scene and time state), TanStack Query (server data) | The time slider updates 60×/s without re-rendering the whole tree. |
-| Charts | uPlot for real-time time series, plain SVG for Δv budget bars | uPlot handles high-rate updates. |
+| Charts | Hand-built SVG components (`src/charts/`): the trade-off charts are static, so no chart library is needed. uPlot stays an option if real-time series arrive (M5) | Thin marks, dashed reference lines labeled with name and value, text in text colors only, a palette checked for color-vision deficiency, a table view per chart and keyboard-reachable tooltips. |
 | Types | `openapi-typescript`, generated from FastAPI's OpenAPI | Keeps the contract in sync. |
 | Earth imagery | NASA Blue Marble / Black Marble textures | Public domain. |
 | Fonts | IBM Plex Sans + IBM Plex Mono, self-hosted via `@fontsource` (tabular figures for numbers) | OFL license, an engineering feel, and aligned digits in readouts. |
@@ -213,6 +213,15 @@ graph LR
 - Time control: play/pause, rates from ×1 to ×10⁴, and scrubbing. Kepler
   propagation runs in the browser (closed form, fast); J2 trajectories
   come precomputed from the backend.
+
+**Pages (as built):** `/` explores illustrative orbits (M2); `/transfer`
+is the mission workbench (M3): scenario inputs, the 3D transfer, a
+comparison of strategies with Δv budgets and live telemetry, and the
+trade-off charts; `/model` renders `GET /v1/model-card`; `/status` is the
+systems check. During a transfer the spacecraft rides each coast arc's
+orbital elements from the API with the Kepler animator, then stays on the
+target orbit after arrival (`src/transfer/trajectory.ts`, tested for
+continuity at every burn).
 
 ### 3.2 Backend (`services/api`)
 

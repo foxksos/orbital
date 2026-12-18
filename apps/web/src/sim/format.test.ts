@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatElapsed, formatKm, formatPeriod, formatRate, formatSpeed, formatUtc } from "./format";
+import {
+  formatDeltaV,
+  formatElapsed,
+  formatFlightTime,
+  formatKm,
+  formatPeriod,
+  formatRate,
+  formatSpeed,
+  formatUtc,
+} from "./format";
 
 describe("formatting", () => {
   it("formats UTC instants and elapsed time", () => {
@@ -15,5 +24,11 @@ describe("formatting", () => {
     expect(formatKm(35_786_000)).toBe("35,786 km");
     expect(formatSpeed(7_660.4)).toBe("7.660 km/s");
     expect(formatRate(10_000)).toBe("×10,000");
+    expect(formatDeltaV(4_255.956)).toBe("4,256.0 m/s");
+    expect(formatDeltaV(5_406.233)).toBe("5,406.2 m/s");
+    expect(formatFlightTime(0)).toBe("instant");
+    expect(formatFlightTime(2_906.9)).toBe("48 min");
+    expect(formatFlightTime(18_990.13)).toBe("5.28 h");
+    expect(formatFlightTime(3_380_084.9)).toBe("39.1 days");
   });
 });

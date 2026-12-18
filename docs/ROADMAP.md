@@ -90,7 +90,7 @@ far is about 20 fps in headless Chromium with software rendering
 (SwiftShader, no GPU) for 9 orbits and 27 satellites, which says nothing
 about a GPU. It needs one check on real hardware.
 
-### M3: Mission design workbench (L)
+### M3: Mission design workbench (L): done (MVP-α reached)
 *Depends on M1 and M2.*
 - Mission-control layout: configure panel, viewport, telemetry, timeline
   and charts.
@@ -104,6 +104,13 @@ about a GPU. It needs one check on real hardware.
 separate plane change, Hohmann with the plane change combined at
 apoapsis, and bi-elliptic, watch each one, and read the assumptions.
 The numbers match SCIENCE.md §4.2.
+
+**Status:** met, and checked end to end in `apps/web/e2e/transfer.spec.ts`:
+the default scenario at `/transfer` shows 5,406.2 m/s (separate),
+4,256.0 m/s (combined, lowest Δv) and 4,401.6 m/s (bi-elliptic, r_b =
+100,000 km), with Hohmann explained as not applicable. Each strategy can be
+watched, its assumptions open from the ⓘ badge, and the scenario lives in
+the URL. The model card is browsable at `/model`.
 
 ### M4: AI assistant (M–L)
 *Depends on M1 (tools) and M3 (scene directives to render).*

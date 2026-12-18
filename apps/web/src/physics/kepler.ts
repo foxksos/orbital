@@ -56,6 +56,16 @@ export function solveKepler(meanAnomaly: number, e: number): number {
   return eccentric + (meanAnomaly - m);
 }
 
+/** Mean anomaly M for true anomaly ν (radians), on the same revolution as ν. */
+export function meanAnomalyFromTrue(trueAnomaly: number, e: number): number {
+  const eccentric = 2 * Math.atan2(
+    Math.sqrt(1 - e) * Math.sin(trueAnomaly / 2),
+    Math.sqrt(1 + e) * Math.cos(trueAnomaly / 2),
+  );
+  const unwrapped = eccentric + TWO_PI * Math.round((trueAnomaly - eccentric) / TWO_PI);
+  return unwrapped - e * Math.sin(unwrapped);
+}
+
 /** ECI state ``tS`` seconds after an epoch where the mean anomaly is M₀ (radians). */
 export function stateAtTime(
   elements: OrbitElements,

@@ -40,3 +40,18 @@ export function formatSpeed(ms: number): string {
 export function formatRate(rate: number): string {
   return `×${kmFormat.format(rate)}`;
 }
+
+const dvFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** "4,256.0 m/s" (to 0.1 m/s, the precision the golden vectors are quoted at). */
+export function formatDeltaV(ms: number): string {
+  return `${dvFormat.format(ms)} m/s`;
+}
+
+/** Flight times for readouts: "45 min", "5.28 h", "39.1 days". */
+export function formatFlightTime(seconds: number): string {
+  if (seconds === 0) return "instant";
+  if (seconds < 2 * 3_600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 48 * 3_600) return `${(seconds / 3_600).toFixed(2)} h`;
+  return `${(seconds / 86_400).toFixed(1)} days`;
+}

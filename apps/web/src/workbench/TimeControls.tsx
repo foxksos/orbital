@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import { RATES, WINDOW_S } from "@/sim/clock";
+import { RATES, type Rate } from "@/sim/clock";
 import { useClock, useSimulation } from "@/sim/context";
 import { formatElapsed, formatRate, formatUtc } from "@/sim/format";
 import styles from "./TimeControls.module.css";
 
 /** Play, rate, scrub and reset for the simulation clock. Space toggles play. */
-export function TimeControls() {
+export function TimeControls({ rates = RATES }: { rates?: readonly Rate[] }) {
   const { clock } = useSimulation();
   const playing = useClock((s) => s.playing);
   const rate = useClock((s) => s.rate);
   const epochMs = useClock((s) => s.epochMs);
+  const windowS = useClock((s) => s.windowS);
   // Whole seconds are enough for the readouts; avoids re-rendering on every frame.
   const elapsed = useClock((s) => Math.floor(s.elapsedS));
 
@@ -38,7 +39,7 @@ export function TimeControls() {
         {playing ? "❚❚" : "▶"}
       </button>
       <div className={styles.rates} role="group" aria-label="Time rate">
-        {RATES.map((r) => (
+        {rates.map((r) => (
           <button
             key={r}
             type="button"
@@ -53,7 +54,7 @@ export function TimeControls() {
         className={styles.scrub}
         type="range"
         min={0}
-        max={WINDOW_S}
+        max={Math.ceil(windowS)}
         step={1}
         value={elapsed}
         aria-label="Elapsed simulation time"

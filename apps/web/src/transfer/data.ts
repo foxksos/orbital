@@ -1,0 +1,85 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { createApiClient } from "@/lib/api/client";
+import { type CompareRequest, type Scenario, type SweepRequest } from "./scenario";
+
+export type CompareResponse = Awaited<ReturnType<typeof compare>>;
+export type SweepResponse = Awaited<ReturnType<typeof sweep>>;
+export type StrategyOutcome = CompareResponse["outcomes"][number];
+export type TransferResult = NonNullable<StrategyOutcome["result"]>;
+
+/** A 422 from the API: what was wrong, field by field. */
+export class ValidationProblem extends Error {
+  constructor(readonly details: { type: string; loc: (string | number)[]; msg: string }[]) {
+    super(details.map((d) => d.msg).join(" "));
+  }
+}
+
+function failure(status: number, error: unknown): Error {
+  if (status === 422 && error && typeof error === "object" && "detail" in error) {
+    const detail = (error as { detail: unknown }).detail;
+    if (Array.isArray(detail)) return new ValidationProblem(detail as ValidationProblem["details"]);
+  }
+  return new Error(`The API answered HTTP ${status}.`);
+}
+
+async function compare(body: CompareRequest) {
+  const { data, error, response } = await createApiClient().POST("/v1/maneuvers/compare", { body });
+  if (data) return data;
+  throw failure(response.status, error);
+}
+
+async function sweep(body: SweepRequest) {
+  const { data, error, response } = await createApiClient().POST("/v1/maneuvers/bi-elliptic/sweep", {
+    body,
+  });
+  if (data) return data;
+  throw failure(response.status, error);
+}
+
+export function useCompare(body: CompareRequest) {
+  return useQuery({
+    queryKey: ["compare", body],
+    queryFn: () => compare(body),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export function useSweep(body: SweepRequest) {
+  return useQuery({
+    queryKey: ["sweep", body],
+    queryFn: () => sweep(body),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/** ``value``, once it has stopped changing for ``delayMs``. */
+export function useDebounced<T>(value: T, delayMs: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [value, delayMs]);
+  return settled;
+}
+
+const FIELD_BY_LOC: Record<string, keyof Scenario> = {
+  "initial.radius_m": "fromAltitudeKm",
+  "initial.inclination_deg": "fromInclinationDeg",
+  "target.radius_m": "toAltitudeKm",
+  "target.inclination_deg": "toInclinationDeg",
+  raan_deg: "raanDeg",
+  intermediate_radius_m: "rbKm",
+};
+
+/** Which scenario field an API error location points at, if any. */
+export function fieldOf(loc: (string | number)[]): keyof Scenario | null {
+  const path = loc.filter((part) => part !== "body" && typeof part === "string").join(".");
+  return FIELD_BY_LOC[path] ?? null;
+}

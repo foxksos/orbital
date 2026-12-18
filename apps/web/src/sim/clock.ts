@@ -8,11 +8,16 @@
 import { createStore } from "zustand/vanilla";
 
 /** Rates offered in the UI: simulated seconds per real second. */
-export const RATES = [1, 10, 60, 600, 3_600, 10_000] as const;
+export const RATES = [1, 10, 60, 600, 3_600, 10_000, 100_000] as const;
 export type Rate = (typeof RATES)[number];
 
-/** Length of the scrubbable timeline (72 h: six Molniya or three GEO revolutions). */
+/** Default timeline length (72 h: six Molniya or three GEO revolutions). */
 export const WINDOW_S = 72 * 3_600;
+
+/** The slowest of ``rates`` that plays ``windowS`` in at most ``seconds`` of real time. */
+export function rateToPlay(windowS: number, seconds: number, rates: readonly Rate[] = RATES): Rate {
+  return rates.find((rate) => windowS / rate <= seconds) ?? rates[rates.length - 1]!;
+}
 
 /** Largest real-time step taken in one frame, so a backgrounded tab does not jump. */
 export const MAX_FRAME_S = 0.1;
@@ -20,6 +25,8 @@ export const MAX_FRAME_S = 0.1;
 export interface ClockState {
   epochMs: number;
   elapsedS: number;
+  /** Length of the scrubbable timeline, seconds. */
+  windowS: number;
   rate: Rate;
   playing: boolean;
   play(): void;
@@ -31,28 +38,33 @@ export interface ClockState {
   advance(realDtS: number): void;
   /** Start over at a new epoch. */
   reset(epochMs: number): void;
+  /** A new timeline length; restarts at 0 and plays at ``rate``. */
+  setWindow(windowS: number, rate: Rate): void;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function createClock(epochMs: number) {
+export function createClock(epochMs: number, windowS: number = WINDOW_S) {
   return createStore<ClockState>()((set, get) => ({
     epochMs,
     elapsedS: 0,
+    windowS,
     rate: 600,
     playing: true,
-    play: () => set({ playing: get().elapsedS < WINDOW_S }),
+    play: () => set({ playing: get().elapsedS < get().windowS }),
     pause: () => set({ playing: false }),
     toggle: () => (get().playing ? get().pause() : get().play()),
     setRate: (rate) => set({ rate }),
-    seek: (elapsedS) => set({ elapsedS: clamp(elapsedS, 0, WINDOW_S) }),
+    seek: (elapsedS) => set({ elapsedS: clamp(elapsedS, 0, get().windowS) }),
     advance: (realDtS) => {
-      const { playing, rate, elapsedS } = get();
+      const { playing, rate, elapsedS, windowS: end } = get();
       if (!playing) return;
       const next = elapsedS + clamp(realDtS, 0, MAX_FRAME_S) * rate;
-      set(next >= WINDOW_S ? { elapsedS: WINDOW_S, playing: false } : { elapsedS: next });
+      set(next >= end ? { elapsedS: end, playing: false } : { elapsedS: next });
     },
     reset: (newEpochMs) => set({ epochMs: newEpochMs, elapsedS: 0 }),
+    setWindow: (newWindowS, rate) =>
+      set({ windowS: Math.max(1, newWindowS), elapsedS: 0, rate, playing: true }),
   }));
 }
 

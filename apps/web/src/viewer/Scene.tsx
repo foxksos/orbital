@@ -11,10 +11,10 @@ import { liveStates } from "@/sim/live";
 import type { Preset, SatelliteDef } from "@/sim/presets";
 import { useView } from "@/sim/view";
 import { color } from "@/styles/tokens";
-import { CameraControls } from "./CameraControls";
+import { CameraControls, type Framing } from "./CameraControls";
 import { AXES, EciAxes } from "./EciAxes";
-import { EARTH_RADIUS_SCENE, Earth, EarthPlaceholder } from "./Earth";
-import { segmentHitsSphere } from "./geometry";
+import { Earth, EarthPlaceholder } from "./Earth";
+import { placeLabel } from "./labels";
 import { OrbitPath } from "./OrbitPath";
 import { Starfield } from "./Starfield";
 
@@ -101,22 +101,7 @@ export function Scene({ labels }: { labels: RefObject<Map<string, HTMLElement>> 
     }
 
     for (const [id, el] of labels.current) {
-      const p = positions.get(id);
-      if (!p) {
-        el.style.visibility = "hidden";
-        continue;
-      }
-      const at = scratch.v.copy(p).add(origin);
-      const hidden = segmentHitsSphere(camera.position, at, origin, EARTH_RADIUS_SCENE * 0.995);
-      at.project(camera);
-      if (hidden || at.z > 1) {
-        el.style.visibility = "hidden";
-        continue;
-      }
-      const x = (at.x * 0.5 + 0.5) * size.width;
-      const y = (-at.y * 0.5 + 0.5) * size.height;
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      el.style.visibility = "visible";
+      placeLabel(el, positions.get(id), origin, camera, size, scratch.v);
     }
   });
 
@@ -157,9 +142,18 @@ export function Scene({ labels }: { labels: RefObject<Map<string, HTMLElement>> 
           <meshBasicMaterial color={color.textPrimary} transparent opacity={0.9} depthTest={false} />
         </mesh>
       </group>
-      <CameraControls mode={cameraMode} followId={followId} positionOf={positionOf} />
+      <CameraControls
+        framing={framingFor(cameraMode, followId)}
+        frameKey={`${cameraMode}:${followId ?? ""}`}
+        positionOf={positionOf}
+      />
     </>
   );
+}
+
+function framingFor(mode: string, followId: string | null): Framing {
+  if (mode === "follow" && followId) return { kind: "follow", id: followId };
+  return { kind: "orbit", distance: mode === "geo" ? 150 : 26 };
 }
 
 /**

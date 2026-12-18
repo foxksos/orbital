@@ -1,0 +1,74 @@
+.wrap {
+  position: relative;
+}
+
+.badge {
+  flex: none;
+  white-space: nowrap;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.badge[aria-expanded="true"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+}
+
+.popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 10;
+  width: 320px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.dynamics {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-primary);
+}
+
+.list,
+.notices {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+  line-height: 1.5;
+}
+
+.notices {
+  list-style: none;
+  padding-left: 0;
+}
+
+.notices li {
+  margin-bottom: var(--space-1);
+}
+
+.notices li[data-severity="warning"] span {
+  color: var(--color-status-warning);
+}
+
+.notices li[data-severity="info"] span {
+  color: var(--color-accent);
+}
+
+.frame {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.link {
+  color: var(--color-accent);
+}

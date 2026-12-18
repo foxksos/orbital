@@ -1,0 +1,189 @@
+.frame {
+  margin: 0;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  transition: opacity 120ms;
+}
+
+/* Refetch keeps the frame: the previous render stays, dimmed. */
+.frame[data-busy] {
+  opacity: 0.6;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.caption {
+  flex: 1;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.tableToggle {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.plot {
+  position: relative;
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.plot svg:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+.tick,
+.axisTitle,
+.refLabel,
+.pointLabel,
+.pointLabelStrong {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tick,
+.axisTitle {
+  fill: var(--color-text-muted);
+}
+
+.refLabel,
+.pointLabel {
+  fill: var(--color-text-secondary);
+}
+
+.pointLabelStrong {
+  fill: var(--color-text-primary);
+}
+
+.point {
+  cursor: pointer;
+  outline: none;
+}
+
+.point:hover circle:nth-child(2),
+.point:focus-visible circle:nth-child(2) {
+  stroke: var(--color-text-primary);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.tooltip strong {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.tooltipLabel {
+  color: var(--color-text-muted);
+}
+
+.tableWrap {
+  max-height: 210px;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table th {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.budget {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.budget span {
+  min-width: 2px;
+  border-radius: 4px;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legendLine,
+.legendDash {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--color-text-muted);
+}
+
+.legendDash {
+  border-top: 1.5px dashed var(--color-text-secondary);
+}
+
+.legendBand {
+  width: 12px;
+  height: 10px;
+  background: color-mix(in srgb, var(--color-series-neutral) 18%, transparent);
+}

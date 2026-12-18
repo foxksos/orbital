@@ -7,13 +7,17 @@ aerospace engineering assistant.
 > ORBITAL is for education only. It is not mission-planning, navigation or
 > operations software.
 
-**Status:** milestones M0–M2 are done. The web app shows an interactive 3D
-Earth, rotating at sidereal rate, with illustrative orbits (ISS-like, GEO,
-Molniya, a GPS-like constellation) animated by two-body Kepler motion, and
-time controls. The API computes orbit properties, Hohmann, bi-elliptic and
-plane-change transfers and comparisons, each with its assumptions and
-validity notices (http://127.0.0.1:8000/docs). The mission design workbench
-comes next (M3). See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** milestones M0–M3 are done (the MVP without the AI assistant).
+- `/transfer`, the mission workbench: set up two circular orbits, compare
+  Hohmann, plane-change and bi-elliptic strategies side by side, watch the
+  chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
+  telemetry, and explore the Δv against flight time and r_b trade-offs. The
+  scenario lives in the URL.
+- `/`, illustrative orbits (ISS-like, GEO, Molniya, a GPS-like
+  constellation) around an Earth rotating at sidereal rate.
+- `/model`, the model card: constants, assumptions and validity limits.
+
+The AI assistant comes next (M4). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 
@@ -64,8 +68,9 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Open http://127.0.0.1:3000 for the 3D view (add `?epoch=2026-12-18T12:00:00Z`
-to start from a fixed instant). http://127.0.0.1:3000/status shows the API
+Open http://127.0.0.1:3000/transfer for the mission workbench, or
+http://127.0.0.1:3000 for the orbits view (add `?epoch=2026-12-18T12:00:00Z`
+to either to start from a fixed instant). http://127.0.0.1:3000/status shows the API
 version and whether aerospace-mcp's native orbital core works. The API's own
 docs are at http://127.0.0.1:8000/docs.
 
