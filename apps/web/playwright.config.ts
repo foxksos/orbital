@@ -17,7 +17,16 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${WEB_PORT}`,
     trace: "off",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Headless runners have no GPU: render WebGL in software (SwiftShader).
+        launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+      },
+    },
+  ],
   webServer: [
     {
       command: `uv run uvicorn orbital.main:app --host 127.0.0.1 --port ${API_PORT}`,

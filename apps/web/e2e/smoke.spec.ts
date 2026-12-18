@@ -6,7 +6,7 @@ test("the shell shows the live API version through the proxy", async ({ page, re
   const { version, native_core } = (await health.json()) as { version: string; native_core: boolean };
   expect(native_core).toBe(true);
 
-  await page.goto("/");
+  await page.goto("/status");
 
   await expect(page.getByRole("heading", { name: "Systems check" })).toBeVisible();
   await expect(page.getByTestId("api-link-status")).toHaveText(/online/i);

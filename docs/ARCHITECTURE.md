@@ -180,7 +180,7 @@ graph LR
 | Concern | Choice | Why |
 |---|---|---|
 | Framework | Next.js (App Router) + TypeScript (strict) | As proposed. The workbench is client-heavy, so the 3D route is a client component. |
-| 3D | three.js via **React Three Fiber** + **drei** | Declarative scene graph that matches React state, with cameras, controls and lines built in. |
+| 3D | three.js via **React Three Fiber**, with three.js's own add-ons for camera controls and wide lines | Declarative scene graph that matches React state. drei was left out: its dependency tree is large and the viewer needs only two add-ons ([ADR 0004](adr/0004-3d-stack.md)). |
 | State | Zustand (scene and time state), TanStack Query (server data) | The time slider updates 60×/s without re-rendering the whole tree. |
 | Charts | uPlot for real-time time series, plain SVG for Δv budget bars | uPlot handles high-rate updates. |
 | Types | `openapi-typescript`, generated from FastAPI's OpenAPI | Keeps the contract in sync. |
@@ -188,6 +188,18 @@ graph LR
 | Fonts | IBM Plex Sans + IBM Plex Mono, self-hosted via `@fontsource` (tabular figures for numbers) | OFL license, an engineering feel, and aligned digits in readouts. |
 
 **3D scene rules**
+- Scene axes: x = ECI x (vernal equinox), y = ECI z (north, three.js
+  "up"), z = −ECI y. That is a proper rotation, so handedness is kept
+  (`apps/web/src/physics/frames.ts`, tested).
+- One frame loop advances the clock, then places the Earth, satellites,
+  floating origin and labels, so everything on screen belongs to the same
+  instant. Text readouts poll the latest state five times a second instead
+  of re-rendering React on every frame.
+- Orbit lines come from the backend (`/v1/orbits/sample`); satellites move
+  by the browser's Kepler animator. Both match the same golden vectors, so
+  satellites stay on their drawn orbits.
+- Lighting comes from a light at the camera, so shading never suggests a day
+  side: the Sun's direction is not modeled yet.
 - Scene units: **1 unit = 1,000 km**, which keeps coordinates in a
   comfortable range for camera near/far planes. Physics stays in SI on the
   backend. A logarithmic depth buffer covers LEO-to-lunar ranges. Float32

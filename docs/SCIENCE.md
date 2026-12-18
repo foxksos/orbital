@@ -33,7 +33,7 @@ applied. The UI shows them on the result card.
 
 | Feature | Dynamics | Main assumptions | What this ignores (stated to users) |
 |---|---|---|---|
-| Orbit properties, drawing and animation | Two-body Keplerian | Point-mass Earth; osculating elements are constant | J2 precession, drag, Sun and Moon gravity |
+| Orbit properties, drawing and animation | Two-body Keplerian | Point-mass Earth; osculating elements are constant. The 3D view's presets (ISS-like, GEO, Molniya, a nominal GPS-like constellation) are textbook orbits, not live satellite positions | J2 precession, drag, Sun and Moon gravity; the Sun's direction (no day/night side is drawn) |
 | Hohmann transfer | Two-body, two impulses | Coplanar **circular** initial and final orbits; instantaneous burns at the apsides | Finite burn duration and gravity losses; launch; plane change |
 | Bi-elliptic transfer | Two-body, three impulses | As for Hohmann; intermediate apoapsis r_b chosen by the user (r_b ≥ the larger radius); any plane change is combined with the burn at r_b, where the spacecraft is slowest | Same; also, a large r_b leaves Earth's sphere of influence (§3) |
 | Plane change | Impulsive rotation of the velocity vector | Burn at a node. `combined_at_apoapsis`: merged with the burn at the transfer's apoapsis (the arrival burn when climbing, the departure burn when descending). `separate`: its own burn on the larger circular orbit. Equal radii: a single burn, Δv = 2 v sin(Δi/2) | The optimal split of the plane change between both burns (a later milestone) |
@@ -54,7 +54,13 @@ but coasts an extra half revolution.
 
 **Frames and time.** The inertial frame is Earth-centered and treated as
 J2000/GCRF, without precession or nutation. The Earth's rotation in the 3D
-view uses GMST (IAU-1982) evaluated at the scenario's UTC epoch.
+view uses GMST (IAU-1982, Vallado eq. 3-47) evaluated at the scenario's UTC
+epoch, with UT1 taken as UTC (|UT1 − UTC| < 0.9 s, under 0.004°). The Earth
+is drawn as a sphere of radius R⊕ (its 21 km of oblateness is not drawn),
+textured with NASA's Blue Marble. A GEO satellite at r = 42,164 km has a
+period 0.5 s shorter than a sidereal day, so it drifts east by about 0.0022°
+a day; the 3D view shows exactly that drift. The starfield is decorative,
+not a star catalog.
 
 ---
 
@@ -100,8 +106,12 @@ lists them; a test fails if the two disagree.
    and r₂; a combined plane change never costs more than a separate one;
    bi-elliptic with r_b at the larger radius equals the best two-impulse Δv;
    drawing samples never turn more than the requested angle.
-4. **A parity test for the browser animator.** TypeScript Kepler positions
-   must match backend samples within 1 m over 10 orbits.
+4. **A parity test for the browser animator.** The TypeScript Kepler
+   animator and the backend's `Conic.state_at_time` must both match the
+   golden propagation (`packages/golden/propagation.json`) within 1 mm in
+   position and 1 µm/s in velocity over 10 revolutions, so satellites stay
+   on the orbits the backend draws. Both also match the golden sidereal
+   time.
 5. **Upgrade gate.** Bumping `aerospace-mcp` or `fastmcp` requires every
    golden vector to pass.
 
@@ -131,6 +141,10 @@ R⊕, and GEO is r = 42,164 km.
 | Bi-elliptic 300 km, i = 28.5° → GEO, r_b = 100,000 km, plane change at r_b | Σ 4401.6 m/s, TOF 43.2 h | Closed form. 146 m/s more than the combined Hohmann. |
 | Departure orbit at 90 km | **Must be rejected** (`below_minimum_altitude`) | Validity guard |
 | ISS-like orbit, a = R⊕ + 420 km, e = 0.0005 | Period **92.97 min** | Library |
+| Kepler motion: ISS-like, GEO and Molniya (e = 0.74) over 10 revolutions | Positions and velocities at 11 instants each (`propagation.json`) | Independent stdlib solver; backend and browser within 1 mm |
+| GMST at J2000.0 (2000-01-01 12:00 UTC) | **280.460618°** | IAU-1982 definition |
+| GMST at 1992-08-20 12:14 UT1 | **152.578788°** | Vallado Example 3-5 (the derivation reproduces it to 4 × 10⁻⁸°) |
+| GEO period | **86,163.57 s** (one sidereal day is 86,164.09 s) | Kepler's third law |
 | Same orbit, i = 51.64°, J2, 1 day at 30 s steps | RAAN drift: propagated −4.961°, secular theory −4.947° | Library vs theory. The 0.3% gap comes from osculating vs mean elements, so the tolerance is 1%. |
 
 ### 4.3 Teaching moments built into the model

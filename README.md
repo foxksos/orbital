@@ -7,11 +7,13 @@ aerospace engineering assistant.
 > ORBITAL is for education only. It is not mission-planning, navigation or
 > operations software.
 
-**Status:** milestones M0 (foundations) and M1 (physics core and API) are
-done. The API computes orbit properties, Hohmann, bi-elliptic and
+**Status:** milestones M0–M2 are done. The web app shows an interactive 3D
+Earth, rotating at sidereal rate, with illustrative orbits (ISS-like, GEO,
+Molniya, a GPS-like constellation) animated by two-body Kepler motion, and
+time controls. The API computes orbit properties, Hohmann, bi-elliptic and
 plane-change transfers and comparisons, each with its assumptions and
-validity notices; try it at http://127.0.0.1:8000/docs. The 3D view and the
-mission workbench come next (M2–M3). See [docs/ROADMAP.md](docs/ROADMAP.md).
+validity notices (http://127.0.0.1:8000/docs). The mission design workbench
+comes next (M3). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentation
 
@@ -62,8 +64,9 @@ pnpm dev:api
 pnpm dev:web
 ```
 
-Open http://127.0.0.1:3000. The systems-check panel shows the API version
-and whether aerospace-mcp's native orbital core is working. The API's own
+Open http://127.0.0.1:3000 for the 3D view (add `?epoch=2026-12-18T12:00:00Z`
+to start from a fixed instant). http://127.0.0.1:3000/status shows the API
+version and whether aerospace-mcp's native orbital core works. The API's own
 docs are at http://127.0.0.1:8000/docs.
 
 The web app reaches the API through its `/api` route

@@ -6,6 +6,14 @@
  * `tokens.test.ts` enforces the contrast rules documented next to each group.
  */
 
+/**
+ * Categorical slots 1-3 of the validated data-viz palette (dark steps). They
+ * pass colorblind separation and contrast as an all-pairs set on canvas and
+ * panel, so at most three colored identities share the 3D view; further
+ * entities use the neutral series ink plus a text label.
+ */
+const SERIES = ["#338ced", "#e76624", "#00a888"] as const;
+
 export const color = {
   // Surfaces, darkest to lightest.
   canvas: "#0b0f14",
@@ -25,13 +33,17 @@ export const color = {
   accent: "#6cb6ff",
   onAccent: "#0b0f14",
 
-  // Orbit identity in the 3D view: categorical slots 1-3 of the validated
-  // data-viz palette (dark steps). They pass the colorblind-separation and
-  // contrast checks as an all-pairs set on canvas and panel. Burn markers use
-  // the primary ink plus a glyph and label, so the view never needs a fourth hue.
-  orbitInitial: "#338ced",
-  orbitTarget: "#e76624",
-  orbitTransfer: "#00a888",
+  // Identity of orbits and satellites in the 3D view (see SERIES above).
+  series1: SERIES[0],
+  series2: SERIES[1],
+  series3: SERIES[2],
+  seriesNeutral: "#a9b6c6",
+
+  // Maneuver roles (M3) reuse the series slots. Burn markers use the primary
+  // ink plus a glyph and label, so the view never needs a fourth hue.
+  orbitInitial: SERIES[0],
+  orbitTarget: SERIES[1],
+  orbitTransfer: SERIES[2],
   burn: "#e8eef5",
 
   // Status: always paired with an icon and a text label, never color alone.

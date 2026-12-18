@@ -68,7 +68,7 @@ its version.
 **Exit:** every golden vector passes; each endpoint rejects out-of-range
 inputs with a clear error.
 
-### M2: 3D visualization (M)
+### M2: 3D visualization (M): done, except the frame-rate check on real hardware
 *Depends on M0. Can run in parallel with M1 once the golden vectors
 exist.*
 - Earth with Blue Marble textures, rotated by GMST; toggleable ECI axes;
@@ -82,6 +82,13 @@ exist.*
 
 **Exit:** ISS, GEO and Molniya presets animate correctly; parity tests
 pass; 60 fps on a mid-range laptop with 10 orbits on screen.
+
+**Status:** the presets animate and are checked end to end (Playwright);
+the browser animator matches the golden propagation to 1 mm over 10
+revolutions. The frame-rate target is not verified: the only measurement so
+far is about 20 fps in headless Chromium with software rendering
+(SwiftShader, no GPU) for 9 orbits and 27 satellites, which says nothing
+about a GPU. It needs one check on real hardware.
 
 ### M3: Mission design workbench (L)
 *Depends on M1 and M2.*

@@ -4,6 +4,7 @@
  * The same file is read by the Python tests (services/api/tests/golden_vectors.py).
  * The values come from packages/golden/derive.py; never edit them by hand.
  */
+import propagationData from "./propagation.json" with { type: "json" };
 import transfers from "./transfers.json" with { type: "json" };
 
 export type GoldenKind =
@@ -98,3 +99,74 @@ export function withinTolerance(goldenCase: GoldenCase, field: string, actual: n
     tolerance.abs !== undefined ? tolerance.abs : (tolerance.rel ?? 0) * Math.abs(expected);
   return Math.abs(actual - expected) <= allowed;
 }
+
+// ------------------------------------------------------------------ propagation
+
+export type Triple = [number, number, number];
+
+export interface KeplerSample {
+  t_s: number;
+  position_m: Triple;
+  velocity_ms: Triple;
+}
+
+export interface KeplerCase {
+  id: string;
+  description: string;
+  elements: {
+    semi_major_axis_m: number;
+    eccentricity: number;
+    inclination_deg: number;
+    raan_deg: number;
+    arg_periapsis_deg: number;
+    mean_anomaly_at_epoch_deg: number;
+  };
+  period_s: number;
+  tolerance: { position_m: number; velocity_ms: number };
+  samples: KeplerSample[];
+}
+
+export interface GmstCase {
+  id: string;
+  utc: string;
+  gmst_deg: number;
+  tolerance_deg: number;
+  source: string;
+}
+
+export interface PropagationFile {
+  schema_version: 1;
+  description: string;
+  constants: { mu_earth_m3s2: number };
+  kepler: KeplerCase[];
+  gmst: GmstCase[];
+}
+
+function isTriple(value: unknown): value is Triple {
+  return Array.isArray(value) && value.length === 3 && value.every((v) => typeof v === "number");
+}
+
+/** Validates propagation.json so a malformed file fails loudly. */
+export function parsePropagation(raw: unknown): PropagationFile {
+  if (!isRecord(raw) || raw.schema_version !== 1) throw new Error("unsupported propagation file");
+  const { kepler, gmst } = raw;
+  if (!Array.isArray(kepler) || !Array.isArray(gmst)) throw new Error("missing kepler or gmst");
+  for (const c of kepler) {
+    if (!isRecord(c) || !isRecord(c.elements) || !Array.isArray(c.samples)) {
+      throw new Error("malformed kepler case");
+    }
+    for (const s of c.samples) {
+      if (!isRecord(s) || typeof s.t_s !== "number" || !isTriple(s.position_m) || !isTriple(s.velocity_ms)) {
+        throw new Error(`malformed sample in ${String(c.id)}`);
+      }
+    }
+  }
+  for (const g of gmst) {
+    if (!isRecord(g) || typeof g.utc !== "string" || typeof g.gmst_deg !== "number") {
+      throw new Error("malformed gmst case");
+    }
+  }
+  return raw as unknown as PropagationFile;
+}
+
+export const propagation: PropagationFile = parsePropagation(propagationData);

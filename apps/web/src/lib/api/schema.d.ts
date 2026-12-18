@@ -176,13 +176,13 @@ export interface components {
              * @description Right ascension of the ascending node, shared by both orbits (degrees).
              * @default 0
              */
-            raan_deg: number;
+            raan_deg?: number;
             /**
              * Include Trajectory
              * @description Include sampled ECI positions for drawing the maneuver.
              * @default true
              */
-            include_trajectory: boolean;
+            include_trajectory?: boolean;
             /**
              * Intermediate Radius M
              * @description Apoapsis r_b of the two transfer ellipses (m): at least the larger radius.
@@ -211,7 +211,7 @@ export interface components {
              * @description Number of r_b values, log-spaced.
              * @default 48
              */
-            points: number;
+            points?: number;
         };
         /** BiEllipticSweepResponse */
         BiEllipticSweepResponse: {
@@ -274,7 +274,7 @@ export interface components {
              * @default Earth
              * @constant
              */
-            name: "Earth";
+            name?: "Earth";
             /** Mu M3S2 */
             mu_m3s2: number;
             /** Radius M */
@@ -296,7 +296,7 @@ export interface components {
              * @description Inclination to the equator (degrees).
              * @default 0
              */
-            inclination_deg: number;
+            inclination_deg?: number;
         };
         /** CoastOut */
         CoastOut: {
@@ -315,13 +315,13 @@ export interface components {
              * @description Right ascension of the ascending node, shared by both orbits (degrees).
              * @default 0
              */
-            raan_deg: number;
+            raan_deg?: number;
             /**
              * Include Trajectory
              * @description Include sampled ECI positions for drawing the maneuver.
              * @default true
              */
-            include_trajectory: boolean;
+            include_trajectory?: boolean;
             /** Strategies */
             strategies: (components["schemas"]["HohmannSpec"] | components["schemas"]["BiEllipticSpec"] | components["schemas"]["PlaneChangeSpec"])[];
         };
@@ -398,7 +398,7 @@ export interface components {
              * @default orbital-api
              * @constant
              */
-            service: "orbital-api";
+            service?: "orbital-api";
             /**
              * Version
              * @description Version of the ORBITAL API.
@@ -424,13 +424,13 @@ export interface components {
              * @description Right ascension of the ascending node, shared by both orbits (degrees).
              * @default 0
              */
-            raan_deg: number;
+            raan_deg?: number;
             /**
              * Include Trajectory
              * @description Include sampled ECI positions for drawing the maneuver.
              * @default true
              */
-            include_trajectory: boolean;
+            include_trajectory?: boolean;
         };
         /** HohmannSpec */
         HohmannSpec: {
@@ -519,17 +519,17 @@ export interface components {
              * Inclination Deg
              * @default 0
              */
-            inclination_deg: number;
+            inclination_deg?: number;
             /**
              * Raan Deg
              * @default 0
              */
-            raan_deg: number;
+            raan_deg?: number;
             /**
              * Arg Periapsis Deg
              * @default 0
              */
-            arg_periapsis_deg: number;
+            arg_periapsis_deg?: number;
         };
         /** OrbitProperties */
         OrbitProperties: {
@@ -563,7 +563,7 @@ export interface components {
              * @description Where on the orbit to report the state (degrees).
              * @default 0
              */
-            true_anomaly_deg: number;
+            true_anomaly_deg?: number;
         };
         /** OrbitPropertiesResponse */
         OrbitPropertiesResponse: {
@@ -578,7 +578,7 @@ export interface components {
              * @description Largest change of direction between consecutive samples (degrees).
              * @default 2
              */
-            max_turn_deg: number;
+            max_turn_deg?: number;
         };
         /** OrbitSampleResponse */
         OrbitSampleResponse: {
@@ -627,20 +627,20 @@ export interface components {
              * @description Right ascension of the ascending node, shared by both orbits (degrees).
              * @default 0
              */
-            raan_deg: number;
+            raan_deg?: number;
             /**
              * Include Trajectory
              * @description Include sampled ECI positions for drawing the maneuver.
              * @default true
              */
-            include_trajectory: boolean;
+            include_trajectory?: boolean;
             /**
              * Strategy
              * @description `combined_at_apoapsis`: merge the plane change with the burn at the transfer's apoapsis. `separate`: its own burn on the larger circular orbit.
              * @default combined_at_apoapsis
              * @enum {string}
              */
-            strategy: "separate" | "combined_at_apoapsis";
+            strategy?: "separate" | "combined_at_apoapsis";
         };
         /** PlaneChangeSpec */
         PlaneChangeSpec: {
@@ -656,7 +656,7 @@ export interface components {
              * @default combined_at_apoapsis
              * @enum {string}
              */
-            strategy: "separate" | "combined_at_apoapsis";
+            strategy?: "separate" | "combined_at_apoapsis";
         };
         /**
          * PolylineOut
@@ -682,7 +682,7 @@ export interface components {
              * @default ECI
              * @constant
              */
-            frame: "ECI";
+            frame?: "ECI";
             initial_orbit: components["schemas"]["PolylineOut"];
             target_orbit: components["schemas"]["PolylineOut"];
         };
@@ -760,7 +760,7 @@ export interface components {
              * @default ECI
              * @constant
              */
-            frame: "ECI";
+            frame?: "ECI";
             initial_orbit: components["schemas"]["PolylineOut"];
             target_orbit: components["schemas"]["PolylineOut"];
             /** Transfer Arcs */

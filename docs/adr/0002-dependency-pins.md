@@ -41,6 +41,6 @@ unrelated to MCP).
   that declare support up to ESLint 9 only. Revisit when Next's config moves.
 - **`openapi-typescript` 7.13.0** declares a TypeScript 5 peer; it generates
   correct types with 6.0.3 (checked by CI's drift check).
-- **three.js and React Three Fiber** are not installed yet: they arrive with
-  the 3D work in M2, where they are first used and their versions can be
-  checked against React 19.3.
+- **three.js 0.187.0 and React Three Fiber 9.8.2** arrived with M2. Fiber
+  9.8.2 supports React `>=19 <19.4`, which covers the pinned 19.3.1. See
+  [ADR 0004](0004-3d-stack.md).

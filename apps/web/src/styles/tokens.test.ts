@@ -46,7 +46,16 @@ describe("design tokens", () => {
   });
 
   it.each(["canvas", "panel"] as const)("orbit and burn marks stand out on %s", (surface) => {
-    for (const mark of ["orbitInitial", "orbitTarget", "orbitTransfer", "burn"] as const) {
+    for (const mark of [
+      "orbitInitial",
+      "orbitTarget",
+      "orbitTransfer",
+      "burn",
+      "series1",
+      "series2",
+      "series3",
+      "seriesNeutral",
+    ] as const) {
       expectContrast(mark, surface, NON_TEXT);
     }
   });
@@ -76,5 +85,6 @@ describe("design tokens", () => {
     expect(css).toContain("--color-orbit-transfer: #00a888;");
     expect(css).toContain("--space-4: 16px;");
     for (const value of Object.values(color)) expect(css).toContain(value);
+    expect(css).toContain("--color-series-neutral: #a9b6c6;");
   });
 });

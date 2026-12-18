@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./transfers.json": "./transfers.json"
+    "./transfers.json": "./transfers.json",
+    "./propagation.json": "./propagation.json"
   }
 }
