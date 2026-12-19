@@ -163,10 +163,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant availability and limits */
+        get: operations["getAssistantStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the assistant (streamed answer) */
+        post: operations["postAssistantMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssistantLimits */
+        AssistantLimits: {
+            /** Max Message Chars */
+            max_message_chars: number;
+            /** Max Turns Per Session */
+            max_turns_per_session: number;
+            /** Rate Limit Messages */
+            rate_limit_messages: number;
+            /** Rate Window S */
+            rate_window_s: number;
+        };
+        /**
+         * AssistantMessage
+         * @description One user message. Omit ``session_id`` to start a conversation.
+         */
+        AssistantMessage: {
+            /** Session Id */
+            session_id?: string | null;
+            /** Message */
+            message: string;
+            /**
+             * View
+             * @description What the user is looking at, for questions about it.
+             */
+            view?: (components["schemas"]["TransferView"] | components["schemas"]["OrbitsView"] | components["schemas"]["OtherView"]) | null;
+        };
+        /**
+         * AssistantStatus
+         * @description Whether the assistant can answer, and the limits a client should respect.
+         */
+        AssistantStatus: {
+            /** Available */
+            available: boolean;
+            /**
+             * Reason
+             * @description Why the assistant is unavailable, if it is.
+             */
+            reason: string | null;
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /**
+             * Tools
+             * @description Tools Claude may call, sorted by name.
+             */
+            tools: string[];
+            limits: components["schemas"]["AssistantLimits"];
+        };
         /** BiEllipticRequest */
         BiEllipticRequest: {
             initial: components["schemas"]["CircularOrbit"];
@@ -349,6 +432,28 @@ export interface components {
             /** Arg Periapsis Deg */
             arg_periapsis_deg: number;
         };
+        /** CustomOrbit */
+        CustomOrbit: {
+            /** Periapsis Altitude Km */
+            periapsis_altitude_km: number;
+            /** Apoapsis Altitude Km */
+            apoapsis_altitude_km: number;
+            /**
+             * Inclination Deg
+             * @default 0
+             */
+            inclination_deg?: number;
+            /**
+             * Raan Deg
+             * @default 0
+             */
+            raan_deg?: number;
+            /**
+             * Arg Periapsis Deg
+             * @default 0
+             */
+            arg_periapsis_deg?: number;
+        };
         /**
          * DependencyVersion
          * @description An installed dependency and its version.
@@ -381,6 +486,11 @@ export interface components {
             assumptions: string[];
             /** Not Modeled */
             not_modeled: string[];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * HealthResponse
@@ -615,6 +725,25 @@ export interface components {
             /** Time Since Periapsis S */
             time_since_periapsis_s: number;
         };
+        /** OrbitsView */
+        OrbitsView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            page: "orbits";
+            /** Visible */
+            visible?: ("iss" | "geo" | "molniya" | "gps")[];
+            custom?: components["schemas"]["CustomOrbit"] | null;
+        };
+        /** OtherView */
+        OtherView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            page: "model" | "status";
+        };
         /**
          * PlaneChangeRequest
          * @description Transfer with an inclination change; the orbits' inclinations must differ.
@@ -674,6 +803,20 @@ export interface components {
                 number,
                 number
             ][];
+        };
+        /** Problem */
+        Problem: {
+            /** Detail */
+            detail: components["schemas"]["ProblemDetail"][];
+        };
+        /** ProblemDetail */
+        ProblemDetail: {
+            /** Type */
+            type: string;
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
         };
         /** ReferenceOrbits */
         ReferenceOrbits: {
@@ -765,6 +908,47 @@ export interface components {
             target_orbit: components["schemas"]["PolylineOut"];
             /** Transfer Arcs */
             transfer_arcs: components["schemas"]["PolylineOut"][];
+        };
+        /** TransferView */
+        TransferView: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            page: "transfer";
+            /** Initial Altitude Km */
+            initial_altitude_km: number;
+            /** Initial Inclination Deg */
+            initial_inclination_deg: number;
+            /** Target Altitude Km */
+            target_altitude_km: number;
+            /** Target Inclination Deg */
+            target_inclination_deg: number;
+            /**
+             * Raan Deg
+             * @default 0
+             */
+            raan_deg?: number;
+            /** Intermediate Radius Km */
+            intermediate_radius_km: number;
+            /**
+             * Selected
+             * @enum {string}
+             */
+            selected: "hohmann" | "plane-separate" | "plane-combined" | "bi-elliptic";
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /** ValidityLimit */
         ValidityLimit: {
@@ -1052,6 +1236,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getAssistantStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+        };
+    };
+    postAssistantMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMessage"];
+            };
+        };
+        responses: {
+            /** @description Server-Sent Events: session, text, tool_call, tool_result, scene, done, error (see the module documentation). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description The session expired. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A turn is still running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate, message or budget limit of this conversation. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The assistant is unavailable, busy or out of daily budget. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
             };
         };
     };

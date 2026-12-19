@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useScene } from "@/assistant/scene";
 import { createClock, initialEpochMs, rateToPlay } from "@/sim/clock";
 import { SimulationProvider, useSimulation } from "@/sim/context";
 import { TimeControls } from "@/workbench/TimeControls";
@@ -35,6 +36,20 @@ function Workbench() {
   const [scenario, setScenario] = useState<Scenario>(() => parseScenario(window.location.search));
   const [camera, setCamera] = useState<TransferCamera>("fit");
   const settled = useDebounced(scenario, 350);
+
+  // Hand-over with the assistant: apply the scenarios it offers, and tell it
+  // what is on screen.
+  useEffect(
+    () =>
+      useScene.subscribe((state, previous) => {
+        if (state.transferRequest && state.transferRequest !== previous.transferRequest) {
+          setScenario(state.transferRequest.scenario);
+        }
+      }),
+    [],
+  );
+  useEffect(() => useScene.getState().publishTransfer(scenario), [scenario]);
+  useEffect(() => () => useScene.getState().publishTransfer(null), []);
 
   // Keep the URL in step, so the scenario can be shared (no history entry per keystroke).
   useEffect(() => {

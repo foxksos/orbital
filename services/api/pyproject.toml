@@ -13,11 +13,14 @@ dependencies = [
     "fastapi>=0.120",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.9",
+    # The assistant (M4). 2.23 is the release it was built and tested with.
+    "anthropic>=2.23,<3",
 ]
 
 [dependency-groups]
 dev = [
     "httpx>=0.27",
+    "httpx2>=2.0",
     "hypothesis>=6.177",
     "mypy>=1.13",
     "pytest>=8.3",
@@ -52,5 +55,6 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["evals"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["error::DeprecationWarning:orbital.*"]

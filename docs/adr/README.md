@@ -9,3 +9,4 @@ behind them. A decision changes through a new record that supersedes the old.
 | [0002](0002-dependency-pins.md) | Exact pins for the computational stack; fastmcp 4.2.10 over upstream's 2.11.3 | Accepted |
 | [0003](0003-same-origin-api-proxy.md) | The browser reaches the API through a same-origin Next.js proxy | Accepted |
 | [0004](0004-3d-stack.md) | 3D stack (React Three Fiber without drei), frame loop, Earth imagery | Accepted |
+| [0005](0005-assistant-loop-and-bridge.md) | The assistant's loop is hand-written, with our own MCP bridge and LLM-shaped tools | Accepted |

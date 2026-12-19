@@ -62,6 +62,18 @@ period 0.5 s shorter than a sidereal day, so it drifts east by about 0.0022°
 a day; the 3D view shows exactly that drift. The starfield is decorative,
 not a star catalog.
 
+**The assistant's numbers.** The assistant computes nothing itself: it calls
+the same service functions the UI uses, through ORBITAL's MCP tools, and
+quotes their results. Those tools take altitudes above the equatorial radius
+R⊕ in km and round their results to the precision the UI shows: Δv and speeds
+to 0.1 m/s, times to the second, distances to the meter, angles to 0.01°.
+Each result carries the same assumptions and validity notices as the API.
+A bi-elliptic sweep counts a sample as cheaper than the baseline only when it
+saves more than 0.5 m/s, because at r_b equal to the larger radius the two
+match exactly and rounding noise must not decide. The eval
+(`services/api/evals`) checks that every number in an answer traces to a
+tool result.
+
 ---
 
 ## 3. Validity guards

@@ -15,3 +15,12 @@ Each case says which implementation it checks (`implemented_by`):
 `aerospace-mcp` cases run now as the dependency upgrade gate; `orbital-core`
 cases (bi-elliptic, plane change, validity guards) get their implementation in
 milestone M1. Background and sources: `docs/SCIENCE.md` §4.
+
+## `assistant-stream.sse`
+
+A recorded Server-Sent Events stream of one assistant turn (a tool call, a
+scene directive, streamed text, `done`), produced by the API through a scripted
+Claude. `services/api/tests/test_assistant_contract.py` fails when the API's
+events change shape; regenerate with `ORBITAL_UPDATE_FIXTURES=1 uv run pytest
+tests/test_assistant_contract.py` in `services/api`. The web tests parse it
+with the hand-written event types in `apps/web/src/assistant/events.ts`.

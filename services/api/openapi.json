@@ -297,10 +297,252 @@
           }
         }
       }
+    },
+    "/v1/assistant/status": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Assistant availability and limits",
+        "operationId": "getAssistantStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/assistant/messages": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Ask the assistant (streamed answer)",
+        "operationId": "postAssistantMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events: session, text, tool_call, tool_result, scene, done, error (see the module documentation).",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The session expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A turn is still running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate, message or budget limit of this conversation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The assistant is unavailable, busy or out of daily budget.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssistantLimits": {
+        "properties": {
+          "max_message_chars": {
+            "type": "integer",
+            "title": "Max Message Chars"
+          },
+          "max_turns_per_session": {
+            "type": "integer",
+            "title": "Max Turns Per Session"
+          },
+          "rate_limit_messages": {
+            "type": "integer",
+            "title": "Rate Limit Messages"
+          },
+          "rate_window_s": {
+            "type": "number",
+            "title": "Rate Window S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_message_chars",
+          "max_turns_per_session",
+          "rate_limit_messages",
+          "rate_window_s"
+        ],
+        "title": "AssistantLimits"
+      },
+      "AssistantMessage": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TransferView"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OrbitsView"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OtherView"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "page",
+                  "mapping": {
+                    "model": "#/components/schemas/OtherView",
+                    "orbits": "#/components/schemas/OrbitsView",
+                    "status": "#/components/schemas/OtherView",
+                    "transfer": "#/components/schemas/TransferView"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View",
+            "description": "What the user is looking at, for questions about it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "AssistantMessage",
+        "description": "One user message. Omit ``session_id`` to start a conversation."
+      },
+      "AssistantStatus": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the assistant is unavailable, if it is."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "Tools Claude may call, sorted by name."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AssistantLimits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "reason",
+          "model",
+          "prompt_version",
+          "tools",
+          "limits"
+        ],
+        "title": "AssistantStatus",
+        "description": "Whether the assistant can answer, and the limits a client should respect."
+      },
       "BiEllipticRequest": {
         "properties": {
           "initial": {
@@ -735,6 +977,50 @@
         ],
         "title": "ConicElements"
       },
+      "CustomOrbit": {
+        "properties": {
+          "periapsis_altitude_km": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Periapsis Altitude Km"
+          },
+          "apoapsis_altitude_km": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Apoapsis Altitude Km"
+          },
+          "inclination_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Inclination Deg",
+            "default": 0.0
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "default": 0.0
+          },
+          "arg_periapsis_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Arg Periapsis Deg",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "periapsis_altitude_km",
+          "apoapsis_altitude_km"
+        ],
+        "title": "CustomOrbit"
+      },
       "DependencyVersion": {
         "properties": {
           "name": {
@@ -828,6 +1114,19 @@
           "not_modeled"
         ],
         "title": "FeatureModel"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "HealthResponse": {
         "properties": {
@@ -1346,6 +1645,63 @@
         ],
         "title": "OrbitState"
       },
+      "OrbitsView": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "const": "orbits",
+            "title": "Page"
+          },
+          "visible": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "iss",
+                "geo",
+                "molniya",
+                "gps"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Visible"
+          },
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomOrbit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page"
+        ],
+        "title": "OrbitsView"
+      },
+      "OtherView": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "model",
+              "status"
+            ],
+            "title": "Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page"
+        ],
+        "title": "OtherView"
+      },
       "PlaneChangeRequest": {
         "properties": {
           "initial": {
@@ -1462,6 +1818,55 @@
         ],
         "title": "PolylineOut",
         "description": "ECI positions for drawing, rounded to the millimeter."
+      },
+      "Problem": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemDetail"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "Problem"
+      },
+      "ProblemDetail": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "loc",
+          "msg"
+        ],
+        "title": "ProblemDetail"
       },
       "ReferenceOrbits": {
         "properties": {
@@ -1731,6 +2136,114 @@
           "transfer_arcs"
         ],
         "title": "TransferTrajectory"
+      },
+      "TransferView": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "const": "transfer",
+            "title": "Page"
+          },
+          "initial_altitude_km": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Initial Altitude Km"
+          },
+          "initial_inclination_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Initial Inclination Deg"
+          },
+          "target_altitude_km": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Target Altitude Km"
+          },
+          "target_inclination_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Target Inclination Deg"
+          },
+          "raan_deg": {
+            "type": "number",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Raan Deg",
+            "default": 0.0
+          },
+          "intermediate_radius_km": {
+            "type": "number",
+            "maximum": 2000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Intermediate Radius Km"
+          },
+          "selected": {
+            "type": "string",
+            "enum": [
+              "hohmann",
+              "plane-separate",
+              "plane-combined",
+              "bi-elliptic"
+            ],
+            "title": "Selected"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "initial_altitude_km",
+          "initial_inclination_deg",
+          "target_altitude_km",
+          "target_inclination_deg",
+          "intermediate_radius_km",
+          "selected"
+        ],
+        "title": "TransferView"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       },
       "ValidityLimit": {
         "properties": {
