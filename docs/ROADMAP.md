@@ -133,27 +133,6 @@ the URL. The model card is browsable at `/model`.
 of numbers trace to tool outputs and ≥ 90% of tool choices are correct);
 typical questions get their first token in under 3 s.
 
-**Status:** built; the exit check (a live eval run) is pending, because it
-needs Anthropic credentials and spends money.
-- `orbital-mcp` (`services/api/src/orbital/mcp_server`): nine tools, seven
-  that calculate and two scene tools. They take altitudes in km and return
-  values rounded for display, with assumptions attached
-  ([ADR 0005](adr/0005-assistant-loop-and-bridge.md)).
-- The bridge exposes those tools plus aerospace-mcp's `convert_units` and
-  `state_vector_to_elements` (the latter behind a strict argument model).
-- The loop, the guardrails and `POST /v1/assistant/messages` (SSE). They are
-  tested offline against the real SDK with a scripted Claude: refusals,
-  fallbacks mid-answer, truncated or malformed tool input, API errors, the
-  round cap, rollback of failed turns, budgets and rate limits.
-- The panel on every page: streamed Markdown, a card per tool call, and
-  "Open in 3D view" for the transfer workbench and the orbit viewer. Covered
-  end to end in `apps/web/e2e/assistant.spec.ts`.
-- The eval (`services/api/evals`): 44 questions in 9 categories with
-  deterministic graders (number tracing, tool choice, assumptions,
-  limitations, scenes). Thresholds: 100% numbers traced; ≥ 90% tool choice,
-  assumptions, limitations and scenes; ≥ 95% of turns completed. Latency is
-  reported as the time to the first event and to the first text.
-
 ### M5: Advanced mechanics (L, can be split up)
 *Depends on M4 for assistant access; the UI parts depend only on M3.*
 - J2 propagation, RAAN/ω drift visualization, ground tracks on the globe.
@@ -198,7 +177,7 @@ External dependencies:
 | `aerospace-mcp` 0.2.0 (PyPI wheels) | M1 | Alpha; pinned and wrapped behind an adapter |
 | `fastmcp` | M1 (pin), M4 (bridge) | Breaking renames between majors; pinned |
 | NASA Blue Marble textures | M2 | Public domain; bundle downsized versions |
-| Anthropic credentials | M4 | API service only (`ANTHROPIC_API_KEY` or an `ant auth login` profile); the MVP runs locally |
+| Anthropic API key | M4 | Server-side only; the MVP runs locally |
 
 ---
 

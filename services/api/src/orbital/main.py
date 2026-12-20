@@ -7,13 +7,10 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from anthropic import AsyncAnthropic
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import assistant, errors, health, v1
-from orbital.assistant.service import AssistantService
-from orbital.assistant.settings import AssistantSettings
+from orbital.api import errors, health, v1
 from orbital.dependencies import native_core_ok
 
 logger = logging.getLogger(__name__)
@@ -25,24 +22,14 @@ DESCRIPTION = (
 )
 
 
-def create_app(
-    *,
-    anthropic_client: AsyncAnthropic | None = None,
-    assistant_settings: AssistantSettings | None = None,
-) -> FastAPI:
-    """Build the app. Tests pass ``anthropic_client`` (a client on a mock transport)."""
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Load the native core at startup so the first request does not pay for it.
+    logger.info("aerospace-mcp native core %s", "ready" if native_core_ok() else "UNAVAILABLE")
+    yield
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Load the native core at startup so the first request does not pay for it.
-        logger.info("aerospace-mcp native core %s", "ready" if native_core_ok() else "UNAVAILABLE")
-        settings = assistant_settings or AssistantSettings.from_env()
-        app.state.assistant = await AssistantService.start(settings, anthropic_client)
-        try:
-            yield
-        finally:
-            await app.state.assistant.close()
 
+def create_app() -> FastAPI:
     app = FastAPI(
         title="ORBITAL API",
         version=__version__,
@@ -51,7 +38,6 @@ def create_app(
     )
     app.include_router(health.router)
     app.include_router(v1.router)
-    app.include_router(assistant.router)
     errors.install(app)
     return app
 

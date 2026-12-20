@@ -1,6 +1,6 @@
 # 0001: The Claude agent loop runs in our FastAPI backend
 
-- Status: accepted (2026-12-17)
+- Status: superseded by [0006](0006-research-platform-without-llm.md) (2026-12-20); accepted 2026-12-17
 - Applies from: milestone M4
 
 ## Context

@@ -1,6 +1,6 @@
 # 0005: The assistant's loop is written by hand, with our own MCP bridge
 
-- Status: accepted (2026-12-18)
+- Status: superseded by [0006](0006-research-platform-without-llm.md) (2026-12-20); accepted 2026-12-18. The code is at commit `9f6347e`.
 - Applies from: milestone M4
 - Builds on: [0001](0001-agent-loop-in-backend.md) (the loop runs in FastAPI on
   the Messages API)

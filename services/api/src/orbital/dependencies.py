@@ -12,13 +12,11 @@ from typing import Final
 logger = logging.getLogger(__name__)
 
 #: Packages whose installed versions are reported by ``/health``.
-TRACKED_PACKAGES: Final = ("aerospace-mcp", "fastmcp", "anthropic", "fastapi", "pydantic")
+TRACKED_PACKAGES: Final = ("aerospace-mcp", "fastmcp", "fastapi", "pydantic")
 
-#: aerospace-mcp tools ORBITAL relies on now or in milestone M5
-#: (docs/ARCHITECTURE.md §4). The assistant exposes a subset of them
-#: (``orbital.assistant.tools``); the server's other tools (aviation,
-#: discovery, LLM helpers) are never exposed. tests/test_dependency_gate.py
-#: fails if an upgrade drops one.
+#: aerospace-mcp tools whose calculations ORBITAL uses or plans to use (J2,
+#: ground tracks, rendezvous and Lambert come with milestone R3).
+#: tests/test_dependency_gate.py fails if an upgrade drops one.
 AEROSPACE_MCP_ALLOWLIST: Final = frozenset(
     {
         "calculate_ground_track",

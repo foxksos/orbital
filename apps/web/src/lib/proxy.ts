@@ -1,7 +1,7 @@
 /**
  * Pure helpers for the `/api/*` route that forwards browser requests to the
  * FastAPI service. Keeping the browser on one origin avoids CORS, keeps the API
- * address a runtime setting, and later carries the assistant's SSE stream.
+ * address a runtime setting, and streams response bodies through unchanged.
  */
 
 /** First path segments the proxy forwards; anything else is a 404. */

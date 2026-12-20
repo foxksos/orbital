@@ -1,7 +1,7 @@
 """Physical constants and validity limits (docs/SCIENCE.md §1 and §3).
 
-Earth's constants are re-exported from aerospace-mcp so that ORBITAL's
-numbers and the assistant's MCP tool results use identical values.
+Earth's constants are re-exported from aerospace-mcp so that ORBITAL's own
+calculations and the aerospace-mcp functions it calls use identical values.
 """
 
 from __future__ import annotations

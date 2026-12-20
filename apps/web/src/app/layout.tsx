@@ -11,9 +11,9 @@ import { tokenStylesheet } from "@/styles/tokens";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "ORBITAL · Mission design environment",
+  title: "ORBITAL · Aerospace research and analysis",
   description:
-    "An educational space-mission design environment: orbital mechanics, 3D visualization and an AI assistant.",
+    "An aerospace research and analysis platform: orbital mechanics, a paper library, public datasets and 3D visualization.",
   icons: { icon: "/favicon.svg" },
 };
 

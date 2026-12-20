@@ -2,7 +2,7 @@
 
 aerospace-mcp is alpha software: every upgrade of it, or of fastmcp, must keep
 these tests green. They compare the library against the independently derived
-golden vectors and check the MCP surface the assistant relies on.
+golden vectors and check the upstream tools ORBITAL relies on or plans to use.
 """
 
 from __future__ import annotations

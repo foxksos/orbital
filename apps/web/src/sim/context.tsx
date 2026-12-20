@@ -3,8 +3,7 @@
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { useStore } from "zustand";
 import type { ClockState, ClockStore } from "./clock";
-import { customPreset, type Preset, presetsAt } from "./presets";
-import { useView } from "./view";
+import { type Preset, presetsAt } from "./presets";
 
 interface Simulation {
   clock: ClockStore;
@@ -15,11 +14,7 @@ const SimulationContext = createContext<Simulation | null>(null);
 
 export function SimulationProvider({ clock, children }: { clock: ClockStore; children: ReactNode }) {
   const epochMs = useStore(clock, (s) => s.epochMs);
-  const customOrbit = useView((s) => s.customOrbit);
-  const presets = useMemo(
-    () => (customOrbit ? [customPreset(customOrbit), ...presetsAt(epochMs)] : presetsAt(epochMs)),
-    [epochMs, customOrbit],
-  );
+  const presets = useMemo(() => presetsAt(epochMs), [epochMs]);
   const value = useMemo(() => ({ clock, presets }), [clock, presets]);
   return <SimulationContext.Provider value={value}>{children}</SimulationContext.Provider>;
 }

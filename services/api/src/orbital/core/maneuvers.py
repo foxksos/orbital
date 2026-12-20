@@ -7,8 +7,8 @@ u = π), so a plane change rotates the orbit about the line of nodes.
 
 Each function returns a :class:`TransferPlan`: the burns, the coast arcs
 between them and the orbits before and after every burn. Δv magnitudes come
-from closed forms (Hohmann: from aerospace-mcp, so the UI and the assistant's
-MCP tool agree). The tests check every magnitude against the vector
+from closed forms (Hohmann: from aerospace-mcp, ORBITAL's pinned computational
+dependency). The tests check every magnitude against the vector
 difference of the velocities before and after the burn.
 """
 

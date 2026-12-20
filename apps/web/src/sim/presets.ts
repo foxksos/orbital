@@ -131,39 +131,3 @@ export function presetsAt(epochMs: number): Preset[] {
 }
 
 export const DEFAULT_ACTIVE = ["iss", "geo", "molniya"] as const;
-
-export const CUSTOM_PRESET_ID = "custom";
-
-/** An orbit offered by the assistant (altitudes above the equatorial radius). */
-export interface CustomOrbitDef {
-  periapsis_altitude_km: number;
-  apoapsis_altitude_km: number;
-  inclination_deg: number;
-  raan_deg: number;
-  arg_periapsis_deg: number;
-}
-
-/** The assistant's orbit as a preset, with one satellite starting at periapsis. */
-export function customPreset(orbit: CustomOrbitDef): Preset {
-  const rp = R_EARTH_M + orbit.periapsis_altitude_km * 1_000;
-  const ra = R_EARTH_M + orbit.apoapsis_altitude_km * 1_000;
-  const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 3 });
-  const shape =
-    rp === ra
-      ? `${n(orbit.periapsis_altitude_km)} km circular`
-      : `${n(orbit.periapsis_altitude_km)} × ${n(orbit.apoapsis_altitude_km)} km`;
-  return single(
-    CUSTOM_PRESET_ID,
-    "Assistant orbit",
-    `${shape}, i = ${n(orbit.inclination_deg)}° (from the assistant)`,
-    color.series1,
-    {
-      semi_major_axis_m: (rp + ra) / 2,
-      eccentricity: (ra - rp) / (ra + rp),
-      inclination_deg: orbit.inclination_deg,
-      raan_deg: orbit.raan_deg,
-      arg_periapsis_deg: orbit.arg_periapsis_deg,
-    },
-    0,
-  );
-}

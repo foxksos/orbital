@@ -290,30 +290,22 @@ ORBITAL runs **two MCP servers inside the backend process**. The assistant
 reaches them through an MCP client over FastMCP's in-memory transport. I
 verified that this works with the installed package (§1.3).
 
-| Server | Tools exposed to Claude (allowlist, M4) |
+| Server | Tools exposed to Claude (allowlist) |
 |---|---|
-| `aerospace-mcp` (pinned) | `convert_units`, and `state_vector_to_elements` behind a strict argument model (upstream's schema is an untyped object). M5 adds `propagate_orbit_j2`, `calculate_ground_track`, `orbital_rendezvous_planning` and `lambert_problem_solver`, each once it has its assumptions and golden tests. Upstream's `hohmann_transfer` stays hidden: orbital-mcp's version adds validity notices and reports Δv magnitudes. |
-| `orbital-mcp` (ours) | `hohmann_transfer`, `plane_change_transfer`, `bi_elliptic_transfer`, `compare_transfers`, `bi_elliptic_sweep`, `orbit_properties`, `get_model_card`, and the **scene tools** `show_orbit` and `show_transfer`. Scene tools compute nothing new: they check a scenario and return a directive that the browser opens in its 3D views. |
+| `aerospace-mcp` (pinned) | `hohmann_transfer`, `elements_to_state_vector`, `state_vector_to_elements`, `propagate_orbit_j2`, `calculate_ground_track`, `orbital_rendezvous_planning`, `lambert_problem_solver`, `convert_units`. Later milestones add `porkchop_plot_analysis` and `transform_frames`. |
+| `orbital-mcp` (ours) | `bi_elliptic_transfer`, `plane_change`, `compare_transfers`, `orbit_properties`, `get_model_card`, and **scene tools** such as `show_orbit` and `show_transfer`, which the frontend renders in the 3D view instead of computing anything. |
 
-orbital-mcp's tools are built for a language model
-([ADR 0005](adr/0005-assistant-loop-and-bridge.md)). They take altitudes in
-km, so the model never converts altitude to radius in its head. They return
-values rounded to the precision the UI shows, with assumptions and notices
-attached. `compare_transfers` also reports how much more Δv and time each
-strategy needs than the best one, so an answer needs no arithmetic.
-
-What the **MCP bridge** (`orbital/assistant/bridge.py`) does:
-- It lists tools from both servers and keeps only each server's allowlist;
-  a missing tool fails at startup. It builds the Claude tool definitions
-  once, sorted by name, so the head of every request's cached prefix is
-  byte-identical. Every tool streams its input (`eager_input_streaming`).
-- It requires every result to be JSON. Plain text (aerospace-mcp's
-  `"Error: unknown unit"`), an `"error"` key or an MCP error becomes a
-  `tool_result` with `is_error: true`, which fixes gap 2.
-- It enforces a timeout per call and a cap on result size. Arguments are
-  validated by the servers (Pydantic) or by an adapter model.
-- It returns each call's arguments, result and duration, which the loop
-  streams as `tool_call` / `tool_result` events, so the UI can show the work.
+What the **MCP bridge** does:
+- It lists tools from both servers and keeps only the allowlist. It sorts
+  them deterministically, which keeps prompt caching stable, and converts
+  them to Claude tool definitions with `strict: true` schemas.
+- It parses each result. Non-JSON text, or text that matches
+  `"* error:"`, becomes a `tool_result` with `is_error: true`, which fixes
+  gap 2.
+- It enforces timeouts and argument bounds, the latter by re-validating
+  through `orbital.core.models`.
+- It emits a **trace event** (tool, arguments, result summary, duration)
+  on the SSE stream for every call, so the UI can show the work.
 
 **Why a local bridge and not Claude's hosted MCP connector?** The hosted
 connector (`mcp_servers` + `mcp_toolset`) needs the MCP server reachable at
@@ -329,10 +321,9 @@ code changes.
 ## 5. Claude integration
 
 **Model:** `claude-opus-5-5`, with adaptive thinking (it cannot be
-disabled on this model) and streaming. Effort is set explicitly to
-`medium`, the model's default. The eval decides whether multi-step
-"design a mission" requests justify `high`; on this model, changing effort
-mid-conversation would also invalidate the cached history.
+disabled on this model) and streaming. Effort is set explicitly:
+`medium`, the model's default, for tutoring chat, and `high` for "design
+a mission" requests that take many steps.
 
 **Where the agent loop runs: decided, option (B)**
 ([ADR 0001](adr/0001-agent-loop-in-backend.md)). The two options were:
@@ -353,63 +344,30 @@ The assistant sits behind a small `AgentRuntime` interface, so switching
 to (A) later is contained.
 
 **Loop design (B):**
-- `POST /v1/assistant/messages` streams Server-Sent Events: `session`,
-  `text`, `tool_call`, `tool_result`, `scene`, `done` and `error`, with
-  keep-alive comments while Claude thinks. Admission checks (session, rate,
-  budgets) happen before the stream opens, so refusals are plain HTTP
-  errors. `GET /v1/assistant/status` says whether the server has
-  credentials. `packages/golden/assistant-stream.sse` pins the event shapes
-  for both test suites.
-- **The loop** ([ADR 0005](adr/0005-assistant-loop-and-bridge.md)) is
-  hand-written. It re-parses each streamed tool input strictly before running
-  it (the API does not validate streamed inputs). It runs every tool call of a
-  round and answers them in one user turn. It keeps the history append-only and
-  drops a failed turn as a whole, whether it failed by refusal, API error,
-  round cap, timeout or a client that disconnected.
+- `POST /v1/assistant/messages` streams Server-Sent Events: `text`,
+  `tool_call`, `tool_result`, `scene`, `done` and `error`.
 - The system prompt is frozen and versioned. It contains the role, the
   rule that "every number must come from a tool result; if no tool
   covers it, say so", the model card text, and the expected style
   (explain the physics, state assumptions, give units).
 - **Prompt caching**: render order is tools → system → messages. The tool
   list is deterministic and the system prompt is frozen, so the prefix
-  stays cached; automatic caching places the breakpoint on the growing
-  history. What the user is looking at goes into a mid-conversation
-  `role: "system"` message after their turn, only when it changes. The
-  server writes it from numbers and fixed choices the browser sends, so no
-  browser text reaches the system role. Each request logs
-  `cache_read_input_tokens`, and a test checks that every request repeats
-  the previous one as its prefix.
+  stays cached. Per-turn state, such as "the user is viewing a 500 km
+  orbit at i = 28.5°", is appended after the cache breakpoint and never
+  edited into the system prompt. Verify with
+  `usage.cache_read_input_tokens`.
 - **Tool choice**: `auto`, steered by the prompt. Forced `tool_choice`
   returns an error on this model.
 - **Refusals**: check `stop_reason` before reading content, and enable
   server-side fallbacks (`fallbacks: "default"` with the
-  `server-side-fallback-2026-07-01` beta). After a fallback mid-answer, the
-  declined attempt's thinking and tool calls are neither run nor echoed.
-  Thinking keeps its default (omitted) display, because a fallback model may
-  not accept progress updates; the panel shows the tool cards and a
-  "Thinking…" line instead.
-- **Guardrails** (`orbital/assistant/settings.py`, each overridable with an
-  `ORBITAL_ASSISTANT_*` variable): 8 model requests per message, a 240 s
-  turn timeout, 4,000-character messages, 6 messages a minute and 40 per
-  conversation. Before each model request, its worst-case estimated list-price
-  spend is reserved against the $10-per-day process budget, and the actual
-  estimate replaces the reservation when the response completes, so the
-  day's estimated spend never passes its budget. The $1 per-conversation
-  budget is checked when each message arrives: worst-case reservations of
-  about $0.90 against it would refuse a conversation's second question. The
-  eval's `--max-cost` is the daily budget of its run, so it is the same hard
-  ceiling; a run can stop early and lists the questions it skipped. At most 4
-  turns run at once. The API key stays
-  on the server, and no tool touches the filesystem or the network.
-  Conversations live in memory only. Until authentication arrives (M6), the
-  process-wide limits are the ones that bound spending.
-- **Evals** (Milestone 4 exit criterion): `services/api/evals`, 44
-  mission questions with deterministic graders. They check (1) that each
-  number in an answer matches a tool output, the question, the view or a
-  short list of reference values, after rounding or a unit-prefix change;
-  (2) that the right tools were chosen; (3) that the answer states its
-  assumptions, or its limits for out-of-scope questions; and (4) that scene
-  requests offer a scene.
+  `server-side-fallback-2026-07-01` beta).
+- **Guardrails**: per-session rate and token budgets, a cap on loop
+  iterations, the API key kept on the server only, and no tool that
+  touches the filesystem or network.
+- **Evals** (Milestone 4 exit criterion): a set of 30–50 mission
+  questions. Grade (1) whether each number in an answer matches a tool
+  output, (2) whether the right tools were chosen, and (3) whether the
+  answer states the assumptions it relied on.
 
 ---
 

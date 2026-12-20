@@ -1,4 +1,4 @@
-"""ORBITAL backend: orbital-mechanics API, MCP servers and the Claude assistant.
+"""ORBITAL backend: orbital mechanics, research storage and public-data ingestion.
 
 Educational use only: ORBITAL is not mission-planning, navigation or
 operations software.

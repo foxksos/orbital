@@ -1,7 +1,7 @@
 [project]
 name = "orbital-api"
 version = "0.1.0"
-description = "ORBITAL backend: orbital-mechanics API, MCP servers and the Claude assistant."
+description = "ORBITAL backend: orbital mechanics, research storage and public-data ingestion."
 requires-python = ">=3.12,<3.14"
 dependencies = [
     # Computational core and MCP server. Alpha upstream: pinned exactly and
@@ -13,14 +13,11 @@ dependencies = [
     "fastapi>=0.120",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.9",
-    # The assistant (M4). 2.23 is the release it was built and tested with.
-    "anthropic>=2.23,<3",
 ]
 
 [dependency-groups]
 dev = [
     "httpx>=0.27",
-    "httpx2>=2.0",
     "hypothesis>=6.177",
     "mypy>=1.13",
     "pytest>=8.3",
@@ -55,6 +52,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["evals"]
 addopts = "-ra --strict-markers"
 filterwarnings = ["error::DeprecationWarning:orbital.*"]
