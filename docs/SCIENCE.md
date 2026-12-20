@@ -160,3 +160,45 @@ so:
   apogee.
 - A real Hohmann transfer is never exactly impulsive. ORBITAL reports
   impulsive Δv, which is the lower bound for an actual mission.
+
+---
+
+## 5. The satellite catalog (GP data)
+
+The Data page's catalog shows CelesTrak's general perturbations (GP)
+element sets, downloaded as OMM CSV (TLE cannot hold catalog numbers above
+99999). What they are, and what ORBITAL derives from them:
+
+- **Mean elements for SGP4.** GP element sets are fitted for the SGP4/SDP4
+  propagator: mean elements in the TEME frame with WGS-72 constants. They
+  are not osculating elements and should only be propagated with SGP4
+  (milestone R3); ORBITAL's two-body workbench does not use them.
+- **Perigee and apogee** are *mean* heights: SGP4's Brouwer mean
+  semi-major axis (the `sgp4` library's own initialization of each element
+  set, which recovers it from the published Kozai mean motion) times
+  (1 − e) and (1 + e), minus the WGS-72 equatorial radius, 6378.135 km.
+  An instantaneous altitude differs by up to some kilometres (J2
+  short-period terms, the Earth's flattening), and more as the element set
+  ages.
+- **Period** is 1440 min over the published mean motion (rev/day), the
+  convention of CelesTrak's and Space-Track's catalogs. The period of the
+  Brouwer mean motion differs by about 0.01 %.
+- **Regimes**, from those mean values: GEO when the mean motion is 0.99 to
+  1.01 rev/day and e < 0.01 (inclined geosynchronous orbits included); HEO
+  when e ≥ 0.25; LEO when the apogee is below 2,000 km; MEO when the
+  perigee is at least 2,000 km and the apogee below 35,786 km; Other for the
+  rest (above GEO, or moderately eccentric across regimes). An element set
+  SGP4 rejects keeps its elements and has no derived values ("Unknown").
+- **Data age** is the time from an element set's epoch to now. SGP4's
+  errors grow with it, typically by a few kilometres a day in LEO; the
+  table marks sets older than 14 days. Some sets are published ahead of
+  their epoch (predictions) and show "in 2.3 h".
+
+**Checked (2026-12-20).** For CelesTrak's active group (16,954 objects),
+the derived heights were compared with CelesTrak's own satellite catalog
+(SATCAT, whole kilometres). The ISS, GPS satellites and GOES-16 agree to
+within 1 km. Over all objects the median difference is 2.0 km for the
+perigee and 1.9 km for the apogee, 95 % within 3.7 km. The largest
+differences belong to objects being maneuvered (new launches in transfer
+orbits, satellites being raised), whose SATCAT entries probably come from
+a different element set. Periods agree to 0.03 min for 95 % of objects.

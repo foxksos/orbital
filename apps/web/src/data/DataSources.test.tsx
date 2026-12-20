@@ -36,6 +36,13 @@ function stubApi(sources: unknown[], fetches: { fetches: unknown[]; total: numbe
       const path = new URL(request.url).pathname;
       if (path === "/api/v1/sources") return Response.json({ sources });
       if (path === "/api/v1/fetches") return Response.json(fetches);
+      if (path === "/api/v1/data/groups") {
+        return Response.json({
+          auto_refresh: true,
+          check_every_s: 300,
+          groups: [{ name: "active", title: "Active satellites", section: "Special interest", tracked: false, snapshot: null, next_download_at: null }],
+        });
+      }
       return new Response("not found", { status: 404 });
     }),
   );
@@ -138,6 +145,6 @@ describe("DataSources", () => {
   it("explains an unreachable API", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("bad gateway", { status: 502 })));
     renderPage();
-    expect(await screen.findByText(/unreachable/)).toBeInTheDocument();
+    expect(await screen.findByText(/data sources need the ORBITAL API/)).toBeInTheDocument();
   });
 });

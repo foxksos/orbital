@@ -369,6 +369,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/data/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CelesTrak groups, their newest snapshots and when a download is allowed */
+        get: operations["listGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/groups/{group}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a group now (within CelesTrak's rules: once per 2-hour update) */
+        post: operations["refreshGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/groups/{group}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Refresh a group on schedule, or stop */
+        put: operations["setGroupTracking"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/satellites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Element sets of a snapshot, filtered, sorted and paged */
+        get: operations["listSatellites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/satellites.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The filtered element sets as CSV, every row with its provenance */
+        get: operations["exportSatellites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots kept, newest first */
+        get: operations["listSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -676,6 +778,39 @@ export interface components {
              * @description Entries matching the filter.
              */
             total: number;
+        };
+        /** GroupStatus */
+        GroupStatus: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Section */
+            section: string;
+            /**
+             * Tracked
+             * @description Refreshed on schedule, as CelesTrak updates it.
+             */
+            tracked: boolean;
+            /** @description The newest snapshot, if any. */
+            snapshot: components["schemas"]["SnapshotInfo"] | null;
+            /**
+             * Next Download At
+             * @description When CelesTrak's rules next allow a download; null: now.
+             */
+            next_download_at: string | null;
+        };
+        /** GroupsResponse */
+        GroupsResponse: {
+            /** Groups */
+            groups: components["schemas"]["GroupStatus"][];
+            /**
+             * Auto Refresh
+             * @description Whether this ORBITAL refreshes tracked groups.
+             */
+            auto_refresh: boolean;
+            /** Check Every S */
+            check_every_s: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1183,6 +1318,89 @@ export interface components {
             initial_orbit: components["schemas"]["PolylineOut"];
             target_orbit: components["schemas"]["PolylineOut"];
         };
+        /** RefreshResponse */
+        RefreshResponse: {
+            /**
+             * Created
+             * @description False: CelesTrak's data had not changed.
+             */
+            created: boolean;
+            /**
+             * Outcome
+             * @description downloaded, not_modified or cached (served locally).
+             */
+            outcome: string;
+            /** Message */
+            message: string;
+            snapshot: components["schemas"]["SnapshotInfo"];
+        };
+        /** Satellite */
+        Satellite: {
+            /** Norad Id */
+            norad_id: number;
+            /** Object Name */
+            object_name: string;
+            /** Object Id */
+            object_id: string | null;
+            /** Regime */
+            regime: string | null;
+            /** Perigee Km */
+            perigee_km: number | null;
+            /** Apogee Km */
+            apogee_km: number | null;
+            /** Semimajor Axis Km */
+            semimajor_axis_km: number | null;
+            /** Period Min */
+            period_min: number | null;
+            /** Inclination Deg */
+            inclination_deg: number;
+            /** Eccentricity */
+            eccentricity: number;
+            /** Raan Deg */
+            raan_deg: number;
+            /** Arg Pericenter Deg */
+            arg_pericenter_deg: number;
+            /** Mean Anomaly Deg */
+            mean_anomaly_deg: number;
+            /**
+             * Mean Motion
+             * @description rev/day
+             */
+            mean_motion: number;
+            /** Bstar */
+            bstar: number | null;
+            /**
+             * Epoch
+             * Format: date-time
+             */
+            epoch: string;
+            /**
+             * Epoch Age Days
+             * @description Days from the element set's epoch to now.
+             */
+            epoch_age_days: number;
+        };
+        /** SatellitesResponse */
+        SatellitesResponse: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /** Satellites */
+            satellites: components["schemas"]["Satellite"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Regimes
+             * @description Objects per regime in the whole snapshot.
+             */
+            regimes: {
+                [key: string]: number;
+            };
+            /** Model */
+            model: string;
+        };
         /** SearchResponse */
         SearchResponse: {
             /** Papers */
@@ -1203,6 +1421,42 @@ export interface components {
              * @description True for words that matched the query.
              */
             match: boolean;
+        };
+        /** SnapshotInfo */
+        SnapshotInfo: {
+            /** Id */
+            id: number;
+            /** Group */
+            group: string;
+            /**
+             * Downloaded At
+             * Format: date-time
+             * @description When CelesTrak served this data.
+             */
+            downloaded_at: string;
+            /** Objects */
+            objects: number;
+            /**
+             * Epoch Min
+             * @description The oldest element set's epoch.
+             */
+            epoch_min: string | null;
+            /** Epoch Max */
+            epoch_max: string | null;
+            /**
+             * Fetch Id
+             * @description The download it came from (/v1/fetches).
+             */
+            fetch_id: number;
+            /** Sha256 */
+            sha256: string;
+            /** Url */
+            url: string;
+        };
+        /** SnapshotsResponse */
+        SnapshotsResponse: {
+            /** Snapshots */
+            snapshots: components["schemas"]["SnapshotInfo"][];
         };
         /** Source */
         Source: {
@@ -1332,6 +1586,11 @@ export interface components {
             tag: string;
             /** Count */
             count: number;
+        };
+        /** TrackingUpdate */
+        TrackingUpdate: {
+            /** Tracked */
+            tracked: boolean;
         };
         /** TransferResponse */
         TransferResponse: {
@@ -2172,6 +2431,232 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupsResponse"];
+                };
+            };
+        };
+    };
+    refreshGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description CelesTrak's rules forbid a request now (see Retry-After). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CelesTrak failed or sent data ORBITAL cannot read. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setGroupTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSatellites: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatellitesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportSatellites: {
+        parameters: {
+            query?: {
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSnapshots: {
+        parameters: {
+            query?: {
+                group?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

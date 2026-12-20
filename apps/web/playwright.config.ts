@@ -43,7 +43,8 @@ export default defineConfig({
       url: `http://127.0.0.1:${API_PORT}/health`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { ORBITAL_DATA_DIR: process.env.ORBITAL_E2E_DATA_DIR },
+      // No scheduled downloads: the tests never contact a public source.
+      env: { ORBITAL_DATA_DIR: process.env.ORBITAL_E2E_DATA_DIR, ORBITAL_AUTO_REFRESH: "0" },
     },
     {
       command: `pnpm exec next start --hostname 127.0.0.1 --port ${WEB_PORT}`,

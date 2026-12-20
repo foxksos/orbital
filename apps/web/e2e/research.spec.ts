@@ -14,6 +14,19 @@ test("the Data page lists each source with its published rules", async ({ page }
   await expect(page.getByTestId("download-log").or(page.getByTestId("empty-log"))).toBeVisible();
 });
 
+test("the satellite catalog offers CelesTrak's groups and explains what a download is", async ({ page }) => {
+  await page.goto("/data");
+  const catalog = page.getByRole("region", { name: "Satellite catalog" });
+  const picker = catalog.getByRole("combobox", { name: "CelesTrak group" });
+  await expect(picker).toHaveValue("active"); // nothing downloaded in a fresh data directory
+  await expect(picker.locator("optgroup")).toHaveCount(6);
+  await expect(catalog.getByTestId("no-snapshot")).toContainText("No snapshot of Active satellites yet");
+  await expect(catalog.getByRole("button", { name: "Download" })).toBeEnabled();
+  await expect(catalog).toContainText("ORBITAL downloads a group at most once per update");
+  await picker.selectOption("gps-ops");
+  await expect(catalog.getByTestId("no-snapshot")).toContainText("No snapshot of GPS operational yet");
+});
+
 test("a PDF added in the browser can be found, annotated, exported and removed", async ({ page }) => {
   const title = `Low Thrust Spiral Transfers ${Date.now()}`;
   const marker = `spiralmarker${Date.now()}`;

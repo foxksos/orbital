@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { CatalogExplorer } from "./CatalogExplorer";
 import { formatBytes, formatDuration, formatWhen, OUTCOME_LABEL } from "./format";
 import styles from "./Data.module.css";
 
@@ -91,7 +92,7 @@ function SourceCard({ source }: { source: Source }) {
   );
 }
 
-/** /data: the public sources ORBITAL downloads from, their rules, and the download log. */
+/** /data: the satellite catalog, the public sources ORBITAL downloads from, their rules, and the download log. */
 export function DataSources() {
   const sources = useSources();
   const fetches = useFetches();
@@ -103,9 +104,12 @@ export function DataSources() {
     <article className={styles.page}>
       <h1 className={styles.title}>Data</h1>
       <p className={styles.lead}>
-        Public aerospace data, downloaded only when you ask, within each source&apos;s published rules, and
-        logged with its source, time, license and checksum.
+        Public aerospace data, downloaded when you ask or on a schedule you choose, within each source&apos;s
+        published rules, and logged with its source, time, license and checksum.
       </p>
+
+      <h2 className={styles.heading}>Satellite catalog</h2>
+      <CatalogExplorer />
 
       <h2 className={styles.heading}>Sources</h2>
       {sources.data ? (
@@ -118,11 +122,12 @@ export function DataSources() {
         <p>Loading the sources…</p>
       )}
 
-      <h2 className={styles.heading}>Download log</h2>
+      <h2 className={styles.heading} id="download-log">
+        Download log
+      </h2>
       {fetches.data && fetches.data.total === 0 && (
         <p data-testid="empty-log">
-          No downloads yet. Datasets arrive with milestone R2; until then a single download can be made
-          with <code>uv run orbital ingest fetch SOURCE URL</code> in <code>services/api</code>.
+          No downloads yet. Download a satellite group above, or add papers in the Library.
         </p>
       )}
       {fetches.data && fetches.data.total > 0 && (

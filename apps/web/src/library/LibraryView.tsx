@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useHealth } from "@/lib/api/useHealth";
+import { useDebounced } from "@/lib/useDebounced";
 import { AddPapers } from "./AddPapers";
 import { EMPTY_SEARCH, exportHref, type PaperSummary, type SearchParams, useLibrarySearch, useLibraryStats } from "./api";
 import { authorLine, SOURCE_LABEL } from "./labels";
@@ -18,15 +19,6 @@ export function Snippet({ segments }: { segments: { text: string; match: boolean
       {segments.map((s, i) => (s.match ? <mark key={i}>{s.text}</mark> : <span key={i}>{s.text}</span>))}
     </p>
   );
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(value), ms);
-    return () => window.clearTimeout(timer);
-  }, [value, ms]);
-  return settled;
 }
 
 function ResultItem({ paper, selected, onSelect }: { paper: PaperSummary; selected: boolean; onSelect: () => void }) {

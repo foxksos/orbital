@@ -6,6 +6,7 @@
     orbital ingest fetch SOURCE URL   # one download, within the source's rules
     orbital ingest log [--source S]   # the download log
     orbital library …                 # the paper library (orbital library --help)
+    orbital data …                    # the satellite catalog (orbital data --help)
 
 Downloads happen only when a command asks for one (or a schedule runs it),
 never when a page opens. Exit codes: 0 ok, 2 usage error, 3 refused by a
@@ -23,6 +24,7 @@ from pathlib import Path
 
 import httpx
 
+from orbital.catalog import cli as catalog_cli
 from orbital.ingest import POLICIES, DisallowedURL, Downloader, FetchFailed, IngestError, Refused
 from orbital.library import cli as library_cli
 from orbital.storage import data_dir, database_path, open_database, schema_version
@@ -112,6 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("--source", choices=sorted(POLICIES))
     log.add_argument("--limit", type=int, default=20)
     library_cli.add_parser(commands)
+    catalog_cli.add_parser(commands)
     return parser
 
 
@@ -129,6 +132,8 @@ def main(argv: Sequence[str] | None = None, transport: httpx.BaseTransport | Non
             return 0
         if args.command == "library":
             return library_cli.run(args, conn, directory, transport)
+        if args.command == "data":
+            return catalog_cli.run(args, conn, directory, transport)
         if args.action == "log":
             _log(conn, args.source, args.limit)
             return 0

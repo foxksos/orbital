@@ -13,3 +13,4 @@ behind them. A decision changes through a new record that supersedes the old.
 | [0006](0006-research-platform-without-llm.md) | ORBITAL is a research platform without an LLM layer; the assistant is archived at `9f6347e` | Accepted |
 | [0007](0007-local-storage-and-source-rules.md) | Local SQLite storage; source rules enforced in one download layer, from the download log | Accepted; amended by 0008 |
 | [0008](0008-paper-library.md) | The paper library: pypdf extraction, source metadata over guesses, downloads from the API only on an explicit request, licenses stored per paper | Accepted |
+| [0009](0009-satellite-catalog.md) | The satellite catalog: CelesTrak OMM snapshots per download, SGP4-derived heights, scheduled refresh of tracked groups, provenance on every exported row | Accepted |

@@ -19,6 +19,8 @@ def isolated_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Every test gets its own data directory; nothing is written to services/api/data."""
     directory = tmp_path / "data"
     monkeypatch.setenv("ORBITAL_DATA_DIR", str(directory))
+    # No scheduled downloads in tests (test_catalog_api turns them on where wanted).
+    monkeypatch.setenv("ORBITAL_AUTO_REFRESH", "0")
     return directory
 
 

@@ -175,16 +175,28 @@ account names as authors, scan dates as years), so local-PDF guessing was
 reworked. All 10 local titles now come from the paper's title text or its
 file name, none from junk metadata, and no scan date is taken for a year.
 
-### R2: Data explorer (M)
+### R2: Data explorer (M): done
 *Depends on R0.*
-- CelesTrak groups (stations, active, GPS, …) as OMM CSV, ingested into
-  dated snapshots (TLE cannot represent catalog numbers above 99999).
-- A table explorer: filter by orbit regime, inclination, altitude and age
-  of the data; sort; CSV export that carries its provenance.
-- Scheduled ingestion that respects the 2-hour update cycle.
+- CelesTrak's groups (46, from its own index) as OMM CSV, kept as dated
+  snapshots, one per distinct download; each element set traces to its
+  download (TLE cannot represent catalog numbers above 99999).
+- Derived mean perigee and apogee heights, period and orbit regime, from
+  the `sgp4` library's own initialization of each element set (SCIENCE.md
+  §5).
+- A table explorer on the Data page: filter by regime, inclination, mean
+  heights, data age and name or id; sort on any column; page; CSV export
+  that carries the provenance of every row.
+- Scheduled refresh of the groups the user tracks, inside CelesTrak's
+  2-hour cycle: a thread in the API (`ORBITAL_AUTO_REFRESH`), or
+  `orbital data refresh` from cron. Decisions in
+  [ADR 0009](adr/0009-satellite-catalog.md).
 
 **Exit:** the active-satellite catalog is browsable and exportable, and
 every row traces to a logged download.
+**Status:** met (2026-12-20). One download of the active group (16,954
+objects) became a snapshot; the export's 16,954 rows all name that
+download, whose file checksum matches. Mean heights agree with CelesTrak's
+own SATCAT to a median of 2 km (ISS, GPS and GOES-16 within 1 km).
 
 ### R3: Orbital analysis (L, can be split up)
 *Depends on R2 for data; the analysis code depends only on M1.*
@@ -254,7 +266,8 @@ External dependencies:
 | NASA NTRS API | R1 | Public; copyright status per record; cite NASA STI |
 | CelesTrak GP data | R2 | One download per 2-hour update (enforced); OMM CSV; SGP4 |
 | `pypdf` 7.4 | R1 | BSD; text and metadata extraction |
-| `sgp4`, `astropy`, `matplotlib` | R3, R3, R4 | Added when first used |
+| `sgp4` 2.27 | R2, R3 | MIT; Vallado's SGP4 implementation, pinned exactly |
+| `astropy`, `matplotlib` | R3, R4 | Added when first used |
 
 ---
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,7 +13,8 @@ import httpx
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import errors, health, library, sources, v1
+from orbital.api import catalog, errors, health, library, sources, v1
+from orbital.catalog.refresh import Refresher
 from orbital.dependencies import native_core_ok
 from orbital.storage import data_dir as configured_data_dir
 from orbital.storage import open_database
@@ -40,7 +42,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception as error:
         app.state.storage_error = f"{type(error).__name__}: {error}"
         logger.exception("storage unavailable in %s", app.state.data_dir)
-    yield
+    # Tracked CelesTrak groups are refreshed as CelesTrak updates them (every
+    # 2 h), within its rules. ORBITAL_AUTO_REFRESH=0 turns this off.
+    app.state.refresher = None
+    enabled = os.environ.get("ORBITAL_AUTO_REFRESH", "1").strip().lower() not in {
+        "0",
+        "false",
+        "no",
+    }
+    if enabled and app.state.storage_error is None:
+        app.state.refresher = Refresher(app.state.data_dir, app.state.transport)
+        app.state.refresher.start()
+    try:
+        yield
+    finally:
+        if app.state.refresher is not None:
+            app.state.refresher.stop()
 
 
 def create_app(
@@ -63,6 +80,7 @@ def create_app(
     app.include_router(v1.router)
     app.include_router(sources.router)
     app.include_router(library.router)
+    app.include_router(catalog.router)
     errors.install(app)
     return app
 

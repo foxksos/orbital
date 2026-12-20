@@ -122,6 +122,60 @@ MIGRATIONS: Final[tuple[str, ...]] = (
             || coalesce(abstract, '') || ' ' || coalesce(body, '') || ' ' || coalesce(notes, '')
         FROM papers_fts;
     """,
+    # 4: the satellite catalog. A snapshot is one CelesTrak GP download of a
+    # group (OMM CSV), kept once per content checksum; every element set in
+    # it traces to that download (fetch_id). Derived heights, period and
+    # regime are stored with the elements (orbital.catalog.gp). Tracked
+    # groups are refreshed on schedule, within CelesTrak's 2-hour cycle.
+    """
+    CREATE TABLE gp_snapshots (
+        id INTEGER PRIMARY KEY,
+        group_name TEXT NOT NULL,
+        fetch_id INTEGER NOT NULL REFERENCES fetches (id),  -- the download it came from
+        url TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        downloaded_at REAL NOT NULL,  -- when CelesTrak served this content
+        objects INTEGER NOT NULL,
+        epoch_min REAL,
+        epoch_max REAL,
+        UNIQUE (group_name, sha256)
+    );
+    CREATE INDEX gp_snapshots_by_group ON gp_snapshots (group_name, downloaded_at);
+
+    CREATE TABLE gp_elements (
+        snapshot_id INTEGER NOT NULL REFERENCES gp_snapshots (id) ON DELETE CASCADE,
+        norad_id INTEGER NOT NULL,
+        object_name TEXT NOT NULL,
+        object_id TEXT,  -- international designator (COSPAR)
+        epoch TEXT NOT NULL,  -- ISO 8601, UTC
+        epoch_unix REAL NOT NULL,
+        mean_motion REAL NOT NULL,  -- rev/day
+        eccentricity REAL NOT NULL,
+        inclination_deg REAL NOT NULL,
+        raan_deg REAL NOT NULL,
+        arg_pericenter_deg REAL NOT NULL,
+        mean_anomaly_deg REAL NOT NULL,
+        bstar REAL,
+        mean_motion_dot REAL,
+        mean_motion_ddot REAL,
+        ephemeris_type INTEGER,
+        classification TEXT,
+        element_set_no INTEGER,
+        rev_at_epoch INTEGER,
+        semimajor_axis_km REAL,  -- SGP4's Brouwer mean semi-major axis (WGS-72)
+        perigee_km REAL,  -- mean heights above the WGS-72 equatorial radius
+        apogee_km REAL,
+        period_min REAL,  -- 1440 / mean motion
+        regime TEXT,  -- LEO, MEO, GEO, HEO or Other; NULL if SGP4 rejects the set
+        PRIMARY KEY (snapshot_id, norad_id)
+    ) WITHOUT ROWID;
+    CREATE INDEX gp_elements_by_regime ON gp_elements (snapshot_id, regime);
+
+    CREATE TABLE tracked_groups (
+        group_name TEXT PRIMARY KEY,
+        since REAL NOT NULL
+    );
+    """,
 )
 
 

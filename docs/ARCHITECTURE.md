@@ -237,7 +237,7 @@ services/api/
       model_card.py  # assumptions and limits (single source for /v1/model-card)
       models.py      # Pydantic I/O with units and bounds
       service.py     # request -> response: guards, physics, trajectories, comparison
-    api/         # FastAPI routers (thin): v1 physics, library, sources and download log, health
+    api/         # FastAPI routers (thin): v1 physics, library, catalog, sources and download log, health
     storage/     # the SQLite database, data directory, migrations
     ingest/      # source rules (sources.py) and the download layer (downloader.py)
     library/     # the paper library (R1)
@@ -247,6 +247,12 @@ services/api/
       importers.py   # local PDF, arXiv and NTRS imports
       bibtex.py      # BibTeX export
       cli.py         # `orbital library ...`
+    catalog/     # the satellite catalog (R2)
+      gp.py          # OMM CSV parsing; SGP4-derived heights, period, regime
+      groups.py      # CelesTrak's groups, from its own index
+      store.py       # snapshots, element sets, filters, retention, CSV export
+      refresh.py     # downloads within CelesTrak's rules; the scheduler thread
+      cli.py         # `orbital data ...`
     cli.py       # the `orbital` command
   tests/
 ```
@@ -273,6 +279,12 @@ Endpoints (all SI internally; the UI converts for display):
 | POST | `/v1/library/import/pdf` | Upload a PDF (raw body sent as `application/pdf`, up to 200 MB) |
 | GET | `/v1/library/arxiv/search`, `/v1/library/ntrs/search` | Search a source (downloads, within its rules) |
 | POST | `/v1/library/import/arxiv`, `/v1/library/import/ntrs` | Import one record, with its PDF if asked |
+| GET | `/v1/data/groups` | CelesTrak groups: newest snapshot, tracking, when the next download is allowed (R2) |
+| POST | `/v1/data/groups/{group}/refresh` | Download a group now, within CelesTrak's rules |
+| PUT | `/v1/data/groups/{group}/tracking` | Refresh a group on schedule, or stop |
+| GET | `/v1/data/satellites` | A snapshot's element sets, filtered (regime, inclination, heights, data age, name or id), sorted, paged |
+| GET | `/v1/data/satellites.csv` | The same, as CSV with the provenance of every row |
+| GET | `/v1/data/snapshots` | Snapshots kept, newest first |
 
 Every maneuver response has this shape:
 
@@ -385,6 +397,39 @@ can send to another site without asking first.
 all 40 source imports. Random three-word title phrases and five-word
 full-text phrases found the right paper in the top three for 50 of 50 and
 35 of 35 papers.
+
+### 4.2 The satellite catalog (R2)
+
+Decided in [ADR 0009](adr/0009-satellite-catalog.md); the physics is in
+[SCIENCE.md §5](SCIENCE.md).
+
+**Snapshots.** A refresh downloads a CelesTrak group as OMM CSV through the
+download layer. Content not seen before becomes a snapshot (`gp_snapshots`,
+migration 4) that names the download it came from; its element sets go to
+`gp_elements`, one row per catalog number, with the SGP4-derived mean
+perigee and apogee heights, period and regime. The same content again
+(CelesTrak's file unchanged, or the local copy within the 2-hour window)
+is the same snapshot. Each group keeps its newest 12 snapshots; older ones
+go, with their files, while the download log keeps its entries.
+
+**Scheduling.** Groups the user tracks are refreshed by a thread in the API
+process. Every 5 minutes it looks for tracked groups whose next download
+CelesTrak's rules allow (`next_download_at`, read from the log: freshness,
+stops and pauses) and downloads only those, so it never logs a refusal or a
+local copy. `ORBITAL_AUTO_REFRESH=0` turns it off (the tests and the
+end-to-end runs do); `orbital data refresh` does the same job from cron.
+
+**Exploring.** `/v1/data/satellites` filters a snapshot by regime,
+inclination, the mean orbit's heights (perigee at least, apogee at most),
+data age and name or id, sorts on any column (unknown values last) and
+pages. The CSV export applies the same filters and puts the provenance on
+every row: group, snapshot, download id and time, source URL, SHA-256 and
+how the derived values were computed.
+
+**Verified (exit check, 2026-12-20).** One download of the active group
+(16,954 objects) became snapshot 1; its rows, the export and the file
+checksum all trace to download #1. Mean heights agree with CelesTrak's
+SATCAT to a median of 2 km.
 
 ---
 

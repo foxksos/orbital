@@ -8,8 +8,8 @@ with no paid AI service.
 
 
 **Status:** the orbital-mechanics workbench (M0–M3), the research
-foundations (R0) and the paper library (R1) are done; the data explorer (R2)
-is next.
+foundations (R0), the paper library (R1) and the data explorer (R2) are
+done; orbital analysis (R3) is next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
@@ -18,9 +18,13 @@ is next.
 - `/`, illustrative orbits (ISS-like, GEO, Molniya, a GPS-like
   constellation) around an Earth rotating at sidereal rate.
 - `/model`, the model card: constants, assumptions and validity limits.
-- `/data`, the public sources ORBITAL downloads from (arXiv, CelesTrak,
-  NASA NTRS), each source's rules, and the log of every download with its
-  time, license and checksum.
+- `/data`, the satellite catalog: download any of CelesTrak's groups (the
+  active-satellite catalog, stations, GPS, Starlink, …), browse its objects
+  by regime, inclination, mean perigee and apogee and data age, export CSV
+  that names the download every row came from, and have chosen groups
+  refreshed on schedule. Below it, the public sources ORBITAL downloads
+  from (arXiv, CelesTrak, NASA NTRS), their rules, and the log of every
+  download with its time, license and checksum.
 - `/library`, the paper library: add PDFs from your computer, or search
   arXiv and NASA's Technical Reports Server and add papers from them. Search
   the full text with filters for year, source, tag and author, tag papers,
@@ -95,8 +99,9 @@ ORBITAL keeps its database and downloaded files in one data directory:
 `services/api/data` when the API runs with `pnpm dev:api` (gitignored), or
 wherever `ORBITAL_DATA_DIR` points. The containerized stack keeps it in a
 named volume. Downloads from public sources happen through the `orbital`
-command, or when you search or add papers in the Library, always within each
-source's published rules (see `/data`):
+command, when you search or add papers in the Library or download a
+satellite group on the Data page, and on schedule for the groups you track,
+always within each source's published rules (see `/data`):
 
 ```bash
 cd services/api && uv run orbital ingest sources
@@ -113,6 +118,32 @@ uv run orbital ingest log
 A second fetch of the same URL within CelesTrak's 2-hour update cycle is
 served from the local copy, without a request. `uv run orbital db status`
 shows where the data lives.
+
+### The satellite catalog from the command line
+
+The Data page's catalog is also a command (run from `services/api`).
+Download a group, then list it or export it:
+
+```bash
+uv run orbital data refresh active
+```
+
+```bash
+uv run orbital data list active --regime GEO --sort apogee
+```
+
+```bash
+uv run orbital data export active --out active.csv
+```
+
+`orbital data groups` lists CelesTrak's groups. `orbital data track GROUP`
+has the API refresh a group as CelesTrak updates it (every 2 hours, at most
+one download per update) while it runs; set `ORBITAL_AUTO_REFRESH=0` to
+turn that off, and refresh from cron instead:
+
+```text
+17 */2 * * *  cd /path/to/orbital/services/api && uv run orbital data refresh
+```
 
 ### The paper library from the command line
 

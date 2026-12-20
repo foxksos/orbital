@@ -1153,6 +1153,691 @@
           }
         }
       }
+    },
+    "/v1/data/groups": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "CelesTrak groups, their newest snapshots and when a download is allowed",
+        "operationId": "listGroups",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/groups/{group}/refresh": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Download a group now (within CelesTrak's rules: once per 2-hour update)",
+        "operationId": "refreshGroup",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CelesTrak's rules forbid a request now (see Retry-After)."
+          },
+          "502": {
+            "description": "CelesTrak failed or sent data ORBITAL cannot read."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/groups/{group}/tracking": {
+      "put": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Refresh a group on schedule, or stop",
+        "operationId": "setGroupTracking",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Group"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackingUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/satellites": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Element sets of a snapshot, filtered, sorted and paged",
+        "operationId": "listSatellites",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SatellitesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/satellites.csv": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "The filtered element sets as CSV, every row with its provenance",
+        "operationId": "exportSatellites",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/snapshots": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Snapshots kept, newest first",
+        "operationId": "listSnapshots",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1935,6 +2620,88 @@
           "total"
         ],
         "title": "FetchesResponse"
+      },
+      "GroupStatus": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "tracked": {
+            "type": "boolean",
+            "title": "Tracked",
+            "description": "Refreshed on schedule, as CelesTrak updates it."
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest snapshot, if any."
+          },
+          "next_download_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Download At",
+            "description": "When CelesTrak's rules next allow a download; null: now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "section",
+          "tracked",
+          "snapshot",
+          "next_download_at"
+        ],
+        "title": "GroupStatus"
+      },
+      "GroupsResponse": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupStatus"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "auto_refresh": {
+            "type": "boolean",
+            "title": "Auto Refresh",
+            "description": "Whether this ORBITAL refreshes tracked groups."
+          },
+          "check_every_s": {
+            "type": "number",
+            "title": "Check Every S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "auto_refresh",
+          "check_every_s"
+        ],
+        "title": "GroupsResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3284,6 +4051,229 @@
         ],
         "title": "ReferenceOrbits"
       },
+      "RefreshResponse": {
+        "properties": {
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "False: CelesTrak's data had not changed."
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome",
+            "description": "downloaded, not_modified or cached (served locally)."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "outcome",
+          "message",
+          "snapshot"
+        ],
+        "title": "RefreshResponse"
+      },
+      "Satellite": {
+        "properties": {
+          "norad_id": {
+            "type": "integer",
+            "title": "Norad Id"
+          },
+          "object_name": {
+            "type": "string",
+            "title": "Object Name"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "perigee_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Perigee Km"
+          },
+          "apogee_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apogee Km"
+          },
+          "semimajor_axis_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semimajor Axis Km"
+          },
+          "period_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Min"
+          },
+          "inclination_deg": {
+            "type": "number",
+            "title": "Inclination Deg"
+          },
+          "eccentricity": {
+            "type": "number",
+            "title": "Eccentricity"
+          },
+          "raan_deg": {
+            "type": "number",
+            "title": "Raan Deg"
+          },
+          "arg_pericenter_deg": {
+            "type": "number",
+            "title": "Arg Pericenter Deg"
+          },
+          "mean_anomaly_deg": {
+            "type": "number",
+            "title": "Mean Anomaly Deg"
+          },
+          "mean_motion": {
+            "type": "number",
+            "title": "Mean Motion",
+            "description": "rev/day"
+          },
+          "bstar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bstar"
+          },
+          "epoch": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Epoch"
+          },
+          "epoch_age_days": {
+            "type": "number",
+            "title": "Epoch Age Days",
+            "description": "Days from the element set's epoch to now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "norad_id",
+          "object_name",
+          "object_id",
+          "regime",
+          "perigee_km",
+          "apogee_km",
+          "semimajor_axis_km",
+          "period_min",
+          "inclination_deg",
+          "eccentricity",
+          "raan_deg",
+          "arg_pericenter_deg",
+          "mean_anomaly_deg",
+          "mean_motion",
+          "bstar",
+          "epoch",
+          "epoch_age_days"
+        ],
+        "title": "Satellite"
+      },
+      "SatellitesResponse": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotInfo"
+          },
+          "satellites": {
+            "items": {
+              "$ref": "#/components/schemas/Satellite"
+            },
+            "type": "array",
+            "title": "Satellites"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "regimes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Regimes",
+            "description": "Objects per regime in the whole snapshot."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot",
+          "satellites",
+          "total",
+          "limit",
+          "offset",
+          "regimes",
+          "model"
+        ],
+        "title": "SatellitesResponse"
+      },
       "SearchResponse": {
         "properties": {
           "papers": {
@@ -3333,6 +4323,95 @@
           "match"
         ],
         "title": "Segment"
+      },
+      "SnapshotInfo": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "downloaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Downloaded At",
+            "description": "When CelesTrak served this data."
+          },
+          "objects": {
+            "type": "integer",
+            "title": "Objects"
+          },
+          "epoch_min": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Min",
+            "description": "The oldest element set's epoch."
+          },
+          "epoch_max": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Max"
+          },
+          "fetch_id": {
+            "type": "integer",
+            "title": "Fetch Id",
+            "description": "The download it came from (/v1/fetches)."
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "downloaded_at",
+          "objects",
+          "epoch_min",
+          "epoch_max",
+          "fetch_id",
+          "sha256",
+          "url"
+        ],
+        "title": "SnapshotInfo"
+      },
+      "SnapshotsResponse": {
+        "properties": {
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotInfo"
+            },
+            "type": "array",
+            "title": "Snapshots"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshots"
+        ],
+        "title": "SnapshotsResponse"
       },
       "Source": {
         "properties": {
@@ -3679,6 +4758,20 @@
           "count"
         ],
         "title": "TagCount"
+      },
+      "TrackingUpdate": {
+        "properties": {
+          "tracked": {
+            "type": "boolean",
+            "title": "Tracked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tracked"
+        ],
+        "title": "TrackingUpdate"
       },
       "TransferResponse": {
         "properties": {

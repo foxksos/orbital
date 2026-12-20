@@ -15,21 +15,20 @@ cannot add papers, change them, or make ORBITAL download from a source.
 
 from __future__ import annotations
 
-import math
 import os
 import re
 import tempfile
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from orbital.api.guards import download_problem, downloader_for, same_site_only
+from orbital.api.guards import problem as _problem
 from orbital.api.sources import Database
 from orbital.ingest import DisallowedURL, Downloader, FetchFailed, Refused
 from orbital.library import bibtex
@@ -47,20 +46,7 @@ from orbital.library.sources import SourceError
 from orbital.library.store import MAX_NOTES_CHARS, Filters, Hit, Library, Paper
 from orbital.storage import connect, database_path
 
-
-def _same_site_only(request: Request) -> None:
-    """Refuse what a browser sends on behalf of another site."""
-    fetch_site = request.headers.get("sec-fetch-site")
-    origin = request.headers.get("origin")
-    foreign_origin = origin is not None and urlsplit(origin).netloc != request.headers.get("host")
-    if fetch_site in {"cross-site", "same-site"} or foreign_origin:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            [{"type": "cross_site", "loc": [], "msg": "Requests from other sites are refused."}],
-        )
-
-
-router = APIRouter(prefix="/v1/library", tags=["library"], dependencies=[Depends(_same_site_only)])
+router = APIRouter(prefix="/v1/library", tags=["library"], dependencies=[Depends(same_site_only)])
 
 SourceName = Literal["local", "arxiv", "ntrs"]
 TextStatus = Literal["extracted", "no_text_layer", "no_text", "failed"]
@@ -213,12 +199,6 @@ class NtrsImport(BaseModel):
 # ---------------------------------------------------------------- helpers
 
 
-def _problem(
-    status_code: int, code: str, message: str, headers: dict[str, str] | None = None
-) -> HTTPException:
-    return HTTPException(status_code, [{"type": code, "loc": [], "msg": message}], headers=headers)
-
-
 def _when(seconds: float) -> datetime:
     return datetime.fromtimestamp(seconds, UTC)
 
@@ -274,26 +254,15 @@ def _library(request: Request, conn: Database) -> Library:
 
 
 def _downloader(request: Request, conn: Database) -> Downloader:
-    state = request.app.state
-    return Downloader(
-        conn,
-        state.data_dir,
-        transport=getattr(state, "transport", None),
-        sleep=getattr(state, "sleep", None) or time.sleep,
-    )
+    return downloader_for(request, conn)
 
 
 def _source_errors(error: Exception) -> HTTPException:
-    if isinstance(error, Refused):
-        wait = max(1, math.ceil(error.retry_at - time.time()))
-        return _problem(429, "source_refused", str(error), {"Retry-After": str(wait)})
-    if isinstance(error, DisallowedURL):
-        return _problem(400, "disallowed_url", str(error))
-    if isinstance(error, FetchFailed):
-        return _problem(502, "source_failed", str(error))
     if isinstance(error, SourceError):
         return _problem(502, "source_error", str(error))
-    return _problem(422, "invalid_input", str(error))
+    if isinstance(error, ValueError):
+        return _problem(422, "invalid_input", str(error))
+    return download_problem(error)
 
 
 def _has_pdf(library: Library, paper_id: int | None) -> bool:

@@ -34,3 +34,18 @@ export const OUTCOME_LABEL: Record<string, string> = {
   http_error: "HTTP error",
   network_error: "Network error",
 };
+
+/** A number with thousands separators and fixed decimals, or a dash. */
+export function formatNumber(value: number | null | undefined, decimals = 0): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "–";
+  return value.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+/** "4.2 h", "3.5 days", "2.1 years": the age of an element set. Some are
+ * published ahead of their epoch (predictions): "in 2.3 h". */
+export function formatAge(days: number): string {
+  if (days < 0) return `in ${formatAge(-days)}`;
+  if (days < 1) return `${(days * 24).toFixed(1)} h`;
+  if (days < 365) return `${days.toFixed(1)} days`;
+  return `${(days / 365.25).toFixed(1)} years`;
+}
