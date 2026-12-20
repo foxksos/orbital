@@ -8,7 +8,13 @@
 const ALLOWED_ROOTS = new Set(["health", "v1"]);
 
 export const FORWARDED_REQUEST_HEADERS = ["accept", "content-type", "last-event-id"] as const;
-export const FORWARDED_RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after"] as const;
+export const FORWARDED_RESPONSE_HEADERS = [
+  "content-type",
+  "cache-control",
+  "retry-after",
+  // File names for downloads (BibTeX) and PDFs shown inline.
+  "content-disposition",
+] as const;
 
 const DEFAULT_API_URL = "http://127.0.0.1:8000";
 
@@ -28,6 +34,14 @@ export function upstreamUrl(base: string, segments: readonly string[], search: s
   const url = new URL(`${base.replace(/\/+$/, "")}/${segments.map(encodeURIComponent).join("/")}`);
   url.search = search;
   return url;
+}
+
+/**
+ * Whether to stream the browser's request body upstream. Only methods with a
+ * body do: a bodiless DELETE given an (empty, never-closed) stream hangs.
+ */
+export function hasRequestBody(method: string): boolean {
+  return ["POST", "PUT", "PATCH"].includes(method.toUpperCase());
 }
 
 /** A copy of `headers` that keeps only the allowlisted names. */

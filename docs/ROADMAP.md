@@ -142,21 +142,38 @@ The code is at commit `9f6347e`.
 **Status:** met. A real CelesTrak request was downloaded once, served
 locally the second time, and logged with its checksum.
 
-### R1: Paper library (M)
+### R1: Paper library (M): done
 *Depends on R0.*
-- Import local PDFs: text with pypdf (BSD license; PyMuPDF is AGPL and
-  stays out), metadata from the PDF and the file. PDFs without a text layer
-  are flagged for later OCR.
-- Search and import from arXiv (Atom API, within its rules) and NASA NTRS;
-  DOIs resolved where present.
-- Duplicate detection by DOI, arXiv id or file checksum.
-- Full-text search (SQLite FTS5, BM25 ranking) with filters (year, author,
-  source, tag); tags and notes; BibTeX export.
-- The licensing rules hold: arXiv PDFs stay local; NTRS copyright status
-  is stored per record.
+- Import local PDFs (files or folders, or uploads in the UI): text with
+  pypdf (BSD license; PyMuPDF is AGPL and stays out). Title, authors and
+  year are guessed from the PDF in a documented order and can be edited.
+  PDFs without a text layer are flagged; OCR is outside the MVP.
+- Search and import from arXiv (Atom API) and NASA NTRS (citations API),
+  within their rules, through the R0 download layer. Metadata comes from
+  the source's record; NTRS full text from NASA's text file where there is
+  one. DOIs are recorded, not resolved (no Crossref source).
+- Duplicate detection by DOI, arXiv id, NTRS id or PDF checksum, before any
+  download.
+- Full-text search (SQLite FTS5, BM25 ranking, highlighted snippets) with
+  filters (year, author, source, tag); tags, notes and metadata edits;
+  BibTeX export of one paper, a selection or a filtered set.
+- The licensing rules hold: arXiv PDFs stay local and are served only to
+  the local user (`ORBITAL_SERVE_PDFS=0` turns that off); NTRS copyright
+  status is stored and shown per record.
+- `orbital library` commands; `/v1/library/*` endpoints; the Library page.
+  Decisions in [ADR 0008](adr/0008-paper-library.md).
 
 **Exit:** 50 papers imported from all three routes; phrase searches find
 the right papers; metadata matches the sources.
+**Status:** met (2026-12-20). 50 real papers: 20 from arXiv with PDFs, 20
+from NTRS (6 with full text and PDF, 14 abstract-only records) and 10 local
+PDFs, with every request inside the sources' rules. Metadata matched the
+source records for all 40 source imports. Random title phrases found the
+right paper in the top three for 50/50 papers, and full-text phrases for
+35/35. The check exposed junk metadata in real PDFs (template titles,
+account names as authors, scan dates as years), so local-PDF guessing was
+reworked. All 10 local titles now come from the paper's title text or its
+file name, none from junk metadata, and no scan date is taken for a year.
 
 ### R2: Data explorer (M)
 *Depends on R0.*
@@ -236,7 +253,8 @@ External dependencies:
 | arXiv API | R1 | One request every 3 s, one connection; metadata CC0; PDFs for personal research use only |
 | NASA NTRS API | R1 | Public; copyright status per record; cite NASA STI |
 | CelesTrak GP data | R2 | One download per 2-hour update (enforced); OMM CSV; SGP4 |
-| `pypdf`, `sgp4`, `astropy`, `matplotlib` | R1, R3, R3, R4 | Added when first used |
+| `pypdf` 7.4 | R1 | BSD; text and metadata extraction |
+| `sgp4`, `astropy`, `matplotlib` | R3, R3, R4 | Added when first used |
 
 ---
 

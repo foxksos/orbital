@@ -11,4 +11,5 @@ behind them. A decision changes through a new record that supersedes the old.
 | [0004](0004-3d-stack.md) | 3D stack (React Three Fiber without drei), frame loop, Earth imagery | Accepted |
 | [0005](0005-assistant-loop-and-bridge.md) | The assistant's loop is hand-written, with our own MCP bridge and LLM-shaped tools | Superseded by 0006 |
 | [0006](0006-research-platform-without-llm.md) | ORBITAL is a research platform without an LLM layer; the assistant is archived at `9f6347e` | Accepted |
-| [0007](0007-local-storage-and-source-rules.md) | Local SQLite storage; source rules enforced in one download layer, from the download log | Accepted |
+| [0007](0007-local-storage-and-source-rules.md) | Local SQLite storage; source rules enforced in one download layer, from the download log | Accepted; amended by 0008 |
+| [0008](0008-paper-library.md) | The paper library: pypdf extraction, source metadata over guesses, downloads from the API only on an explicit request, licenses stored per paper | Accepted |

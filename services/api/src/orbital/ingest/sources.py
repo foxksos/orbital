@@ -39,6 +39,8 @@ class SourcePolicy:
     citation: str
     rules_url: str
     notes: str
+    #: Hosts a redirect may lead to (one hop, HTTPS). Empty: redirects are errors.
+    redirect_hosts: frozenset[str] = frozenset()
 
 
 ARXIV: Final = SourcePolicy(
@@ -112,6 +114,8 @@ NTRS: Final = SourcePolicy(
     citation="NASA STI Compliance and Distribution Services",
     rules_url="https://sti.nasa.gov/disclaimers/",
     notes="Acknowledge NASA as the source. Bulk metadata is also published as yearly ndjson files.",
+    # Download links answer 302 to a pre-signed URL on NASA STI's public S3 bucket.
+    redirect_hosts=frozenset({"sti-public.s3.us-gov-west-1.amazonaws.com"}),
 )
 
 POLICIES: Final[dict[str, SourcePolicy]] = {p.name: p for p in (ARXIV, CELESTRAK, NTRS)}

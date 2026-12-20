@@ -1,3 +1,4 @@
+import { makePdf } from "./pdf";
 import { expect, test } from "@playwright/test";
 
 test("the Data page lists each source with its published rules", async ({ page }) => {
@@ -13,10 +14,46 @@ test("the Data page lists each source with its published rules", async ({ page }
   await expect(page.getByTestId("download-log").or(page.getByTestId("empty-log"))).toBeVisible();
 });
 
-test("the Library page reports local storage and what R1 brings", async ({ page }) => {
+test("a PDF added in the browser can be found, annotated, exported and removed", async ({ page }) => {
+  const title = `Low Thrust Spiral Transfers ${Date.now()}`;
+  const marker = `spiralmarker${Date.now()}`;
   await page.goto("/library");
-  await expect(page.getByTestId("library-empty")).toContainText("The library is empty");
-  await expect(page.getByTestId("library-storage")).toContainText("Local storage is ready");
+  await page.getByRole("button", { name: "Add papers" }).first().click();
+  await page.getByLabel("Choose PDF files").setInputFiles({
+    name: "spiral.pdf",
+    mimeType: "application/pdf",
+    buffer: makePdf(title, [
+      `Continuous low thrust raises the orbit along a slow spiral (${marker}).`,
+      "The total delta-v approaches the difference of the circular speeds.",
+    ]),
+  });
+  await expect(page.getByTestId("import-outcomes")).toContainText("spiral.pdf: added: text extracted from 1 page");
+
+  await page.getByRole("searchbox", { name: "Search the library" }).fill(`"slow spiral" ${marker}`);
+  const result = page.getByTestId("library-result").filter({ hasText: title });
+  await expect(result).toHaveCount(1);
+  await expect(result.locator("mark").first()).toBeVisible();
+  await result.getByRole("button", { name: title }).click();
+
+  const detail = page.getByTestId("paper-detail");
+  await expect(detail).toContainText("Ada Tester");
+  await expect(detail).toContainText("Full text indexed (from the PDF)");
+  await detail.getByRole("textbox", { name: "Add a tag" }).fill("e2e");
+  await detail.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(detail.getByRole("list", { name: "Tags" })).toContainText("e2e");
+  await detail.getByRole("textbox", { name: "Notes" }).fill(`checked by ${marker}notes`);
+  await detail.getByRole("button", { name: "Save notes" }).click();
+  await expect(detail).toContainText("Saved");
+  await expect(detail.getByRole("link", { name: "Open PDF" })).toHaveAttribute("href", /\/api\/v1\/library\/papers\/\d+\/pdf$/);
+
+  const exported = await page.request.get(await page.getByRole("link", { name: "Export BibTeX" }).getAttribute("href") ?? "");
+  expect(exported.headers()["content-disposition"]).toContain("orbital-library.bib");
+  expect(await exported.text()).toContain(`{${title}}`);
+
+  page.once("dialog", (dialog) => void dialog.accept());
+  await detail.getByRole("button", { name: "Remove from library" }).click();
+  await expect(page.getByTestId("paper-detail")).toHaveCount(0);
+  await expect(page.getByTestId("library-result").filter({ hasText: title })).toHaveCount(0);
 });
 
 test("the navigation leads to the research pages", async ({ page }) => {

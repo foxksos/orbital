@@ -49,6 +49,62 @@ MIGRATIONS: Final[tuple[str, ...]] = (
     CREATE INDEX fetches_by_source ON fetches (source, requested_at);
     CREATE INDEX fetches_by_url ON fetches (url, requested_at);
     """,
+    # 2: the paper library. One row per paper; identifiers are unique where
+    # present, so a paper imported twice (by DOI, arXiv id, NTRS id or PDF
+    # checksum) is found instead of duplicated. The full text lives only in
+    # the FTS5 index, whose rowid is the paper's id.
+    """
+    CREATE TABLE papers (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        abstract TEXT,
+        year INTEGER,
+        published TEXT,  -- ISO 8601 date, when the source gives one
+        venue TEXT,  -- journal or series
+        doi TEXT,  -- lowercase, without https://doi.org/
+        arxiv_id TEXT,  -- without version
+        ntrs_id TEXT,
+        report_number TEXT,
+        source TEXT NOT NULL CHECK (source IN ('local', 'arxiv', 'ntrs')),
+        source_url TEXT,  -- the paper's page at its source
+        pdf_path TEXT,  -- relative to the data directory
+        pdf_sha256 TEXT,
+        pages INTEGER,
+        text_status TEXT NOT NULL CHECK (text_status IN (
+            'extracted', 'no_text_layer', 'no_text', 'failed'
+        )),
+        text_source TEXT,  -- pdf or ntrs_fulltext
+        license TEXT,
+        copyright TEXT,
+        notes TEXT NOT NULL DEFAULT '',
+        added_at REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        fetch_id INTEGER REFERENCES fetches (id)  -- the download the metadata came from
+    );
+    CREATE UNIQUE INDEX papers_doi ON papers (doi) WHERE doi IS NOT NULL;
+    CREATE UNIQUE INDEX papers_arxiv ON papers (arxiv_id) WHERE arxiv_id IS NOT NULL;
+    CREATE UNIQUE INDEX papers_ntrs ON papers (ntrs_id) WHERE ntrs_id IS NOT NULL;
+    CREATE UNIQUE INDEX papers_pdf ON papers (pdf_sha256) WHERE pdf_sha256 IS NOT NULL;
+    CREATE INDEX papers_year ON papers (year);
+
+    CREATE TABLE paper_authors (
+        paper_id INTEGER NOT NULL REFERENCES papers (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (paper_id, position)
+    );
+    CREATE TABLE paper_tags (
+        paper_id INTEGER NOT NULL REFERENCES papers (id) ON DELETE CASCADE,
+        tag TEXT NOT NULL,
+        PRIMARY KEY (paper_id, tag)
+    );
+    CREATE INDEX paper_tags_by_tag ON paper_tags (tag);
+
+    CREATE VIRTUAL TABLE papers_fts USING fts5(
+        title, authors, abstract, body, notes,
+        tokenize = 'porter unicode61 remove_diacritics 2'
+    );
+    """,
 )
 
 

@@ -1,0 +1,942 @@
+{
+ "stats": {
+  "took": 56,
+  "total": 28,
+  "estimate": false,
+  "maxScore": 190.21982
+ },
+ "results": [
+  {
+   "_meta": {
+    "score": 190.21982
+   },
+   "copyright": {
+    "thirdPartyPermissionsProduced": false,
+    "disclosedToPublic": false,
+    "containsIndication": false,
+    "publisherPermissionOrRightsToDistribute": false,
+    "belongsToUsGov": false,
+    "determinationType": "GOV_PUBLIC_USE_PERMITTED",
+    "thirdPartyContentCondition": "NOT_SET",
+    "belongsToContractor": false,
+    "disclosedInvention": false,
+    "submissionId": 19650002270,
+    "containsThirdPartyMaterial": false,
+    "belongsToPublisher": false,
+    "id": "ea019ae130944f1b96aa68dca4e16c2b",
+    "belongsToAuthors": false
+   },
+   "subjectCategories": [
+    "Space Sciences"
+   ],
+   "keywords": [
+    "LUNAR LANDING",
+    "HOHMANN ORBITAL TRANSFER",
+    "ELLIPTICAL ORBIT"
+   ],
+   "exportControl": {
+    "isExportControl": "NO",
+    "submissionId": 19650002270,
+    "ear": "NO",
+    "id": "c6512cc091e64edab0b34d173bfab68b",
+    "itar": "NO"
+   },
+   "distributionDate": "2019-05-22T00:00:00.0000000+00:00",
+   "otherReportNumbers": [
+    "NASA-TN-D-2520",
+    "Report Number: NASA-TN-D-2520"
+   ],
+   "title": "Application of a lunar landing technique for landing from an elliptic orbit established by a hohmann transfer",
+   "stiType": "OTHER",
+   "distribution": "PUBLIC",
+   "submittedDate": "2013-09-02T11:06:00.0000000+00:00",
+   "authorAffiliations": [
+    {
+     "sequence": 0,
+     "submissionId": 19650002270,
+     "meta": {
+      "author": {
+       "name": "Barker, L. K."
+      },
+      "organization": {
+       "name": "NASA Langley Research Center",
+       "location": "Hampton, VA, United States"
+      }
+     },
+     "id": "db0c573ad80047c494aee4f46120aa19"
+    }
+   ],
+   "stiTypeDetails": "Other - NASA Technical Note (TN)",
+   "technicalReviewType": "TECHNICAL_REVIEW_TYPE_NONE",
+   "modified": "2025-08-31T18:39:21.7150190+00:00",
+   "id": 19650002270,
+   "legacyMeta": {
+    "__type": "LegacyMetaIndex, StrivesApi.ServiceModel",
+    "accessionNumber": "65N11871"
+   },
+   "created": "2013-09-02T11:06:00.0000000+00:00",
+   "center": {
+    "code": "CDMS",
+    "name": "Legacy CDMS",
+    "id": "092d6e0881874968859b972d39a888dc"
+   },
+   "onlyAbstract": false,
+   "sensitiveInformation": 2,
+   "abstract": "Lunar landing technique for landing from elliptic orbit by Hohmann transfer",
+   "isLessonsLearned": false,
+   "disseminated": "DOCUMENT_AND_METADATA",
+   "publications": [
+    {
+     "submissionId": 19650002270,
+     "id": "fa082efb946f4652bcc28f0caf9c2820",
+     "publicationDate": "1964-12-01T00:00:00.0000000+00:00"
+    }
+   ],
+   "status": "CURATED",
+   "related": [],
+   "downloads": [
+    {
+     "draft": false,
+     "mimetype": "application/pdf",
+     "name": "19650002270.pdf",
+     "type": "STI",
+     "links": {
+      "original": "/api/citations/19650002270/downloads/19650002270.pdf",
+      "pdf": "/api/citations/19650002270/downloads/19650002270.pdf",
+      "fulltext": "/api/citations/19650002270/downloads/19650002270.txt"
+     }
+    }
+   ],
+   "downloadsAvailable": true,
+   "index": "submissions-2026-12-17-06-27"
+  },
+  {
+   "_meta": {
+    "score": 153.10777
+   },
+   "copyright": {
+    "thirdPartyPermissionsProduced": false,
+    "disclosedToPublic": false,
+    "containsIndication": false,
+    "publisherPermissionOrRightsToDistribute": false,
+    "belongsToUsGov": false,
+    "determinationType": "OTHER",
+    "thirdPartyContentCondition": "NOT_SET",
+    "belongsToContractor": false,
+    "disclosedInvention": false,
+    "submissionId": 19920064136,
+    "containsThirdPartyMaterial": false,
+    "belongsToPublisher": false,
+    "id": "f51a3bc888bd47dc913c56c7298cdb77",
+    "belongsToAuthors": false
+   },
+   "subjectCategories": [
+    "Astrodynamics"
+   ],
+   "exportControl": {
+    "isExportControl": "NO",
+    "submissionId": 19920064136,
+    "ear": "NO",
+    "id": "2810413f57ec42ab815dcd2add8b64f9",
+    "itar": "NO"
+   },
+   "distributionDate": "2019-07-11T00:00:00.0000000+00:00",
+   "otherReportNumbers": [
+    "ISSN: 0731-5090"
+   ],
+   "fundingNumbers": [
+    {
+     "number": "NAG3-1138",
+     "submissionId": 19920064136,
+     "id": "fe192310c0064ec9992064091bba3e96",
+     "type": "CONTRACT_GRANT"
+    }
+   ],
+   "title": "Simple proof of the global optimality of the Hohmann transfer",
+   "stiType": "REPRINT",
+   "distribution": "PUBLIC",
+   "submittedDate": "2013-08-15T16:04:00.0000000+00:00",
+   "authorAffiliations": [
+    {
+     "sequence": 0,
+     "submissionId": 19920064136,
+     "meta": {
+      "author": {
+       "name": "Prussing, John E."
+      },
+      "organization": {
+       "name": "Illinois, University",
+       "location": "Urbana, United States"
+      }
+     },
+     "id": "890ac9c6185244f3aa0d31322de0febd"
+    }
+   ],
+   "stiTypeDetails": "Reprint (Version printed in journal)",
+   "technicalReviewType": "TECHNICAL_REVIEW_TYPE_NONE",
+   "modified": "2025-08-31T18:39:21.7150190+00:00",
+   "id": 19920064136,
+   "legacyMeta": {
+    "__type": "LegacyMetaIndex, StrivesApi.ServiceModel",
+    "accessionNumber": "92A46760"
+   },
+   "created": "2013-08-15T16:04:00.0000000+00:00",
+   "center": {
+    "code": "CDMS",
+    "name": "Legacy CDMS",
+    "id": "092d6e0881874968859b972d39a888dc"
+   },
+   "onlyAbstract": false,
+   "sensitiveInformation": 2,
+   "abstract": "The case of two-impulse transfer between coplanar circular orbits is considered. The global optimality of the Hohmann transfer among the class of two-impulse transfers is proved via ordinary calculus by using the familiar orbital elements, eccentricity e and parameter (semilatus rectum) p. It is noted that this proof is simpler than existing proofs in the literature.",
+   "isLessonsLearned": false,
+   "disseminated": "METADATA_ONLY",
+   "publications": [
+    {
+     "volume": "15",
+     "submissionId": 19920064136,
+     "issue": "4 Ju",
+     "issn": "0731-5090",
+     "id": "dfe1dea91d6a4fc78ec10c835d932afe",
+     "publicationName": "Journal of Guidance, Control, and Dynamics",
+     "publicationDate": "1992-08-01T00:00:00.0000000+00:00"
+    }
+   ],
+   "status": "CURATED",
+   "related": [],
+   "downloads": [],
+   "downloadsAvailable": false,
+   "index": "submissions-2026-12-17-06-27"
+  }
+ ],
+ "aggregations": {
+  "created": {
+   "buckets": [
+    {
+     "key_as_string": "2013",
+     "key": 1356998400000,
+     "doc_count": 23
+    },
+    {
+     "key_as_string": "2000",
+     "key": 946684800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2016",
+     "key": 1451606400000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2020",
+     "key": 1577836800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2022",
+     "key": 1640995200000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2023",
+     "key": 1672531200000,
+     "doc_count": 1
+    }
+   ]
+  },
+  "author": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 53,
+   "buckets": [
+    {
+     "key": "Belbruno, Edward A.",
+     "doc_count": 2
+    },
+    {
+     "key": "Culp, R. D.",
+     "doc_count": 2
+    },
+    {
+     "key": "Edelbaum, T. N.",
+     "doc_count": 2
+    },
+    {
+     "key": "Fimple, W. R.",
+     "doc_count": 2
+    },
+    {
+     "key": "Marchal, C.",
+     "doc_count": 2
+    },
+    {
+     "key": "Miller, James K.",
+     "doc_count": 2
+    },
+    {
+     "key": "Van Dine, C. P.",
+     "doc_count": 2
+    },
+    {
+     "key": " Matt Horstman",
+     "doc_count": 1
+    },
+    {
+     "key": "Adenilson Roberto da Silva",
+     "doc_count": 1
+    },
+    {
+     "key": "Arik Posner",
+     "doc_count": 1
+    },
+    {
+     "key": "Auziasdeturenne, J.",
+     "doc_count": 1
+    },
+    {
+     "key": "Auziasdeturenne, Jacqueline",
+     "doc_count": 1
+    },
+    {
+     "key": "Bacon, John",
+     "doc_count": 1
+    },
+    {
+     "key": "Barker, L. K.",
+     "doc_count": 1
+    },
+    {
+     "key": "Batcha, A.",
+     "doc_count": 1
+    },
+    {
+     "key": "Beall, M.",
+     "doc_count": 1
+    },
+    {
+     "key": "Beall, Mark",
+     "doc_count": 1
+    },
+    {
+     "key": "Belbruno, E. A.",
+     "doc_count": 1
+    },
+    {
+     "key": "Burianek, J.",
+     "doc_count": 1
+    },
+    {
+     "key": "Burianek, Joseph",
+     "doc_count": 1
+    }
+   ]
+  },
+  "reportNumber": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 10,
+   "buckets": [
+    {
+     "key": "AIAA PAPER 65-698",
+     "doc_count": 2
+    },
+    {
+     "key": "ISSN: 0731-5090",
+     "doc_count": 2
+    },
+    {
+     "key": "Report Number: AIAA PAPER 65-698",
+     "doc_count": 2
+    },
+    {
+     "key": "AAS 23-128",
+     "doc_count": 1
+    },
+    {
+     "key": "AAS PAPER 81-118",
+     "doc_count": 1
+    },
+    {
+     "key": "AAS PAPER 91-100",
+     "doc_count": 1
+    },
+    {
+     "key": "AAS-98-343",
+     "doc_count": 1
+    },
+    {
+     "key": "AIAA PAPER 83-2094",
+     "doc_count": 1
+    },
+    {
+     "key": "AIAA PAPER 92-4581",
+     "doc_count": 1
+    },
+    {
+     "key": "INPE-6749-PRE/2760",
+     "doc_count": 1
+    },
+    {
+     "key": "JSC-CN-38200",
+     "doc_count": 1
+    },
+    {
+     "key": "JSC-E-DAA-TN69253",
+     "doc_count": 1
+    },
+    {
+     "key": "NAS 1.26:184705",
+     "doc_count": 1
+    },
+    {
+     "key": "NAS 1.26:186218",
+     "doc_count": 1
+    },
+    {
+     "key": "NASA-CR-184705",
+     "doc_count": 1
+    },
+    {
+     "key": "NASA-CR-186218",
+     "doc_count": 1
+    },
+    {
+     "key": "NASA-TN-D-2520",
+     "doc_count": 1
+    },
+    {
+     "key": "Report Number: AAS PAPER 81-118",
+     "doc_count": 1
+    },
+    {
+     "key": "Report Number: AAS PAPER 91-100",
+     "doc_count": 1
+    },
+    {
+     "key": "Report Number: AAS-98-343",
+     "doc_count": 1
+    }
+   ]
+  },
+  "center": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "CDMS",
+     "doc_count": 20
+    },
+    {
+     "key": "JSC",
+     "doc_count": 3
+    },
+    {
+     "key": "JPL",
+     "doc_count": 2
+    },
+    {
+     "key": "GSFC",
+     "doc_count": 1
+    },
+    {
+     "key": "HQ",
+     "doc_count": 1
+    },
+    {
+     "key": "MSFC",
+     "doc_count": 1
+    }
+   ]
+  },
+  "index": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "submissions-2026-12-17-06-27",
+     "doc_count": 28
+    }
+   ]
+  },
+  "fundingNumber": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "NAS5-31500",
+     "doc_count": 3
+    },
+    {
+     "key": "NAS8-11309",
+     "doc_count": 2
+    },
+    {
+     "key": "NGR-06-003-033",
+     "doc_count": 2
+    },
+    {
+     "key": "804911.02.05.3491.23",
+     "doc_count": 1
+    },
+    {
+     "key": "DJ000",
+     "doc_count": 1
+    },
+    {
+     "key": "F33615-71-C-1103",
+     "doc_count": 1
+    },
+    {
+     "key": "NAG3-1138",
+     "doc_count": 1
+    },
+    {
+     "key": "NAS2-3035",
+     "doc_count": 1
+    },
+    {
+     "key": "NASW-4435",
+     "doc_count": 1
+    },
+    {
+     "key": "NGT-21-002-080",
+     "doc_count": 1
+    },
+    {
+     "key": "NNJ13HA01C",
+     "doc_count": 1
+    }
+   ]
+  },
+  "published": {
+   "buckets": [
+    {
+     "key_as_string": "1989",
+     "key": 599616000000,
+     "doc_count": 4
+    },
+    {
+     "key_as_string": "1992",
+     "key": 694224000000,
+     "doc_count": 2
+    },
+    {
+     "key_as_string": "1994",
+     "key": 757382400000,
+     "doc_count": 2
+    },
+    {
+     "key_as_string": "1964",
+     "key": -189388800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1965",
+     "key": -157766400000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1966",
+     "key": -126230400000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1972",
+     "key": 63072000000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1973",
+     "key": 94694400000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1981",
+     "key": 347155200000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1983",
+     "key": 410227200000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1987",
+     "key": 536457600000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1988",
+     "key": 567993600000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1990",
+     "key": 631152000000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1991",
+     "key": 662688000000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1993",
+     "key": 725846400000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "1998",
+     "key": 883612800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2000",
+     "key": 946684800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2004",
+     "key": 1072915200000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2007",
+     "key": 1167609600000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2017",
+     "key": 1483228800000,
+     "doc_count": 1
+    },
+    {
+     "key_as_string": "2020",
+     "key": 1577836800000,
+     "doc_count": 1
+    }
+   ]
+  },
+  "distribution": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "PUBLIC",
+     "doc_count": 28
+    }
+   ]
+  },
+  "stiType": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "CONFERENCE_PAPER",
+     "doc_count": 14
+    },
+    {
+     "key": "REPRINT",
+     "doc_count": 5
+    },
+    {
+     "key": "ABSTRACT",
+     "doc_count": 2
+    },
+    {
+     "key": "CONTRACTOR_REPORT",
+     "doc_count": 2
+    },
+    {
+     "key": "OTHER",
+     "doc_count": 2
+    },
+    {
+     "key": "PREPRINT",
+     "doc_count": 2
+    },
+    {
+     "key": "PRESENTATION",
+     "doc_count": 1
+    }
+   ]
+  },
+  "subjectCategory": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "Astrodynamics",
+     "doc_count": 13
+    },
+    {
+     "key": "Space Sciences",
+     "doc_count": 5
+    },
+    {
+     "key": "Space Sciences (General)",
+     "doc_count": 2
+    },
+    {
+     "key": "Spacecraft Design, Testing And Performance",
+     "doc_count": 2
+    },
+    {
+     "key": "Astrophysics",
+     "doc_count": 1
+    },
+    {
+     "key": "Cybernetics",
+     "doc_count": 1
+    },
+    {
+     "key": "Engineering (General)",
+     "doc_count": 1
+    },
+    {
+     "key": "Space Communications, Spacecraft Communications, Command And Tracking",
+     "doc_count": 1
+    },
+    {
+     "key": "Space Transportation",
+     "doc_count": 1
+    },
+    {
+     "key": "Statistics And Probability",
+     "doc_count": 1
+    }
+   ]
+  },
+  "disseminated": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "METADATA_ONLY",
+     "doc_count": 15
+    },
+    {
+     "key": "DOCUMENT_AND_METADATA",
+     "doc_count": 13
+    }
+   ]
+  },
+  "stiTypeDetails": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "Conference Paper",
+     "doc_count": 14
+    },
+    {
+     "key": "Reprint (Version printed in journal)",
+     "doc_count": 5
+    },
+    {
+     "key": "Abstract",
+     "doc_count": 2
+    },
+    {
+     "key": "Contractor Report (CR)",
+     "doc_count": 2
+    },
+    {
+     "key": "Preprint (Draft being sent to journal)",
+     "doc_count": 2
+    },
+    {
+     "key": "Other",
+     "doc_count": 1
+    },
+    {
+     "key": "Other - NASA Technical Note (TN)",
+     "doc_count": 1
+    },
+    {
+     "key": "Presentation",
+     "doc_count": 1
+    }
+   ]
+  },
+  "organization": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 9,
+   "buckets": [
+    {
+     "key": "Computer Sciences Corp.",
+     "doc_count": 3
+    },
+    {
+     "key": "JPL",
+     "doc_count": 3
+    },
+    {
+     "key": "Colorado, University",
+     "doc_count": 2
+    },
+    {
+     "key": "NASA Johnson Space Center",
+     "doc_count": 2
+    },
+    {
+     "key": "ONERA",
+     "doc_count": 2
+    },
+    {
+     "key": "Washington Univ.",
+     "doc_count": 2
+    },
+    {
+     "key": "BAE Systems",
+     "doc_count": 1
+    },
+    {
+     "key": "Ball Aerospace Systems Div.",
+     "doc_count": 1
+    },
+    {
+     "key": "California Institute of Technology, Jet Propulsion Laboratory, Navigation Systems Section, Pasadena",
+     "doc_count": 1
+    },
+    {
+     "key": "Illinois, University",
+     "doc_count": 1
+    },
+    {
+     "key": "Instituto Nacional de Pesquisas Espacias",
+     "doc_count": 1
+    },
+    {
+     "key": "Jacobs (United States)",
+     "doc_count": 1
+    },
+    {
+     "key": "Jacobs Engineering Group",
+     "doc_count": 1
+    },
+    {
+     "key": "Japan Aerospace Exploration Agency",
+     "doc_count": 1
+    },
+    {
+     "key": "Jet Propulsion Lab., California Inst. of Tech.",
+     "doc_count": 1
+    },
+    {
+     "key": "Johnson Space Center",
+     "doc_count": 1
+    },
+    {
+     "key": "MIT",
+     "doc_count": 1
+    },
+    {
+     "key": "MIT, Cambridge, MA; JPL, Pasadena",
+     "doc_count": 1
+    },
+    {
+     "key": "Michigan, University",
+     "doc_count": 1
+    },
+    {
+     "key": "NASA Goddard Space Flight Center",
+     "doc_count": 1
+    }
+   ]
+  },
+  "modified": {
+   "buckets": [
+    {
+     "key_as_string": "2025",
+     "key": 1735689600000,
+     "doc_count": 28
+    }
+   ]
+  },
+  "keyword": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 2,
+   "buckets": [
+    {
+     "key": "HOHMANN ORBITAL TRANSFER",
+     "doc_count": 3
+    },
+    {
+     "key": "BOUNDARY VALUE",
+     "doc_count": 2
+    },
+    {
+     "key": "NEWTON-RAPHSON METHOD",
+     "doc_count": 2
+    },
+    {
+     "key": "NONLINEAR EQUATION",
+     "doc_count": 2
+    },
+    {
+     "key": "TRAJECTORY OPTIMIZATION",
+     "doc_count": 2
+    },
+    {
+     "key": "Ballistic",
+     "doc_count": 1
+    },
+    {
+     "key": "Capture",
+     "doc_count": 1
+    },
+    {
+     "key": "Copernicus",
+     "doc_count": 1
+    },
+    {
+     "key": "ELLIPTICAL ORBIT",
+     "doc_count": 1
+    },
+    {
+     "key": "LUNAR LANDING",
+     "doc_count": 1
+    },
+    {
+     "key": "LinCov",
+     "doc_count": 1
+    },
+    {
+     "key": "Lunar",
+     "doc_count": 1
+    },
+    {
+     "key": "Particle Transport",
+     "doc_count": 1
+    },
+    {
+     "key": "Solar Energetic Particles",
+     "doc_count": 1
+    },
+    {
+     "key": "linear covariance",
+     "doc_count": 1
+    },
+    {
+     "key": "low-energy",
+     "doc_count": 1
+    },
+    {
+     "key": "orbital mechanics",
+     "doc_count": 1
+    },
+    {
+     "key": "robust trajectory optimization",
+     "doc_count": 1
+    },
+    {
+     "key": "trajectory",
+     "doc_count": 1
+    },
+    {
+     "key": "trajectory design",
+     "doc_count": 1
+    }
+   ]
+  }
+ }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiBaseUrl, pickHeaders, upstreamUrl } from "./proxy";
+import { FORWARDED_RESPONSE_HEADERS, apiBaseUrl, hasRequestBody, pickHeaders, upstreamUrl } from "./proxy";
 
 describe("upstreamUrl", () => {
   const base = "http://api:8000";
@@ -41,5 +41,19 @@ describe("pickHeaders", () => {
       ["content-type", "accept"],
     );
     expect([...picked.keys()]).toEqual(["content-type"]);
+  });
+});
+
+describe("request bodies", () => {
+  it("are streamed only for methods that carry one", () => {
+    expect(["POST", "PUT", "PATCH", "patch"].map(hasRequestBody)).toEqual([true, true, true, true]);
+    expect(["GET", "HEAD", "DELETE", "OPTIONS"].map(hasRequestBody)).toEqual([false, false, false, false]);
+  });
+});
+
+describe("forwarded response headers", () => {
+  it("carry download names, never cookies", () => {
+    expect(FORWARDED_RESPONSE_HEADERS).toContain("content-disposition");
+    expect(FORWARDED_RESPONSE_HEADERS).not.toContain("set-cookie");
   });
 });

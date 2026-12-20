@@ -197,10 +197,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the library */
+        get: operations["searchPapers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Library counts and tags */
+        get: operations["libraryStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/papers/{paper_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One paper */
+        get: operations["getPaper"];
+        put?: never;
+        post?: never;
+        /** Remove a paper */
+        delete: operations["deletePaper"];
+        options?: never;
+        head?: never;
+        /** Edit a paper */
+        patch: operations["updatePaper"];
+        trace?: never;
+    };
+    "/v1/library/papers/{paper_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The paper's PDF (this app's user only) */
+        get: operations["getPaperPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/export.bib": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BibTeX for the given papers, or for every paper matching the filters */
+        get: operations["exportBibtex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/import/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a PDF from this computer (the request body is the PDF) */
+        post: operations["importPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/arxiv/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search arXiv (cached for a day per query, within arXiv's rules) */
+        get: operations["searchArxiv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/import/arxiv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a paper from arXiv, by id */
+        post: operations["importArxiv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/ntrs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search NASA's Technical Reports Server */
+        get: operations["searchNtrs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/import/ntrs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a NASA technical report, by NTRS id */
+        post: operations["importNtrs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArxivCandidate */
+        ArxivCandidate: {
+            /** Arxiv Id */
+            arxiv_id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Year */
+            year: number | null;
+            /** Abstract */
+            abstract: string;
+            /** Primary Category */
+            primary_category: string | null;
+            /** Abs Url */
+            abs_url: string;
+            /**
+             * In Library
+             * @description The paper's id if it is already here.
+             */
+            in_library: number | null;
+        };
+        /** ArxivImport */
+        ArxivImport: {
+            /** Arxiv Id */
+            arxiv_id: string;
+            /**
+             * With Pdf
+             * @default true
+             */
+            with_pdf?: boolean;
+        };
+        /** ArxivSearchResponse */
+        ArxivSearchResponse: {
+            /** Results */
+            results: components["schemas"]["ArxivCandidate"][];
+            /** Total */
+            total: number;
+        };
         /** BiEllipticRequest */
         BiEllipticRequest: {
             initial: components["schemas"]["CircularOrbit"];
@@ -526,6 +737,33 @@ export interface components {
             /** Key */
             key?: string | null;
         };
+        /** ImportResponse */
+        ImportResponse: {
+            /** Paper Id */
+            paper_id: number;
+            /**
+             * Created
+             * @description False when the paper was already in the library.
+             */
+            created: boolean;
+            /** Message */
+            message: string;
+        };
+        /** LibraryStats */
+        LibraryStats: {
+            /** Total */
+            total: number;
+            /** By Source */
+            by_source: {
+                [key: string]: number;
+            };
+            /** Year Min */
+            year_min: number | null;
+            /** Year Max */
+            year_max: number | null;
+            /** Tags */
+            tags: components["schemas"]["TagCount"][];
+        };
         /** ModelCard */
         ModelCard: {
             /** Version */
@@ -583,6 +821,50 @@ export interface components {
             severity: "info" | "warning";
             /** Message */
             message: string;
+        };
+        /** NtrsCandidate */
+        NtrsCandidate: {
+            /** Ntrs Id */
+            ntrs_id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Year */
+            year: number | null;
+            /** Abstract */
+            abstract: string;
+            /** Venue */
+            venue: string | null;
+            /** Report Number */
+            report_number: string | null;
+            /** Citation Url */
+            citation_url: string;
+            /** Has Pdf */
+            has_pdf: boolean;
+            /** Has Fulltext */
+            has_fulltext: boolean;
+            /** Copyright */
+            copyright: string;
+            /** In Library */
+            in_library: number | null;
+        };
+        /** NtrsImport */
+        NtrsImport: {
+            /** Ntrs Id */
+            ntrs_id: string;
+            /**
+             * With Pdf
+             * @default true
+             */
+            with_pdf?: boolean;
+        };
+        /** NtrsSearchResponse */
+        NtrsSearchResponse: {
+            /** Results */
+            results: components["schemas"]["NtrsCandidate"][];
+            /** Total */
+            total: number;
         };
         /**
          * OrbitElements
@@ -699,6 +981,126 @@ export interface components {
             /** Time Since Periapsis S */
             time_since_periapsis_s: number;
         };
+        /** PaperDetail */
+        PaperDetail: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Tags */
+            tags: string[];
+            /** Abstract */
+            abstract: string | null;
+            /** Year */
+            year: number | null;
+            /** Published */
+            published: string | null;
+            /** Venue */
+            venue: string | null;
+            /** Doi */
+            doi: string | null;
+            /** Doi Url */
+            doi_url: string | null;
+            /** Arxiv Id */
+            arxiv_id: string | null;
+            /** Ntrs Id */
+            ntrs_id: string | null;
+            /** Report Number */
+            report_number: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "local" | "arxiv" | "ntrs";
+            /** Source Url */
+            source_url: string | null;
+            /** Has Pdf */
+            has_pdf: boolean;
+            /** Pages */
+            pages: number | null;
+            /**
+             * Text Status
+             * @enum {string}
+             */
+            text_status: "extracted" | "no_text_layer" | "no_text" | "failed";
+            /** Text Source */
+            text_source: string | null;
+            /** License */
+            license: string | null;
+            /** Copyright */
+            copyright: string | null;
+            /** Notes */
+            notes: string;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Fetch Id
+             * @description The download the metadata came from (/v1/fetches).
+             */
+            fetch_id: number | null;
+        };
+        /** PaperSummary */
+        PaperSummary: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Year */
+            year: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "local" | "arxiv" | "ntrs";
+            /** Venue */
+            venue: string | null;
+            /** Tags */
+            tags: string[];
+            /** Has Pdf */
+            has_pdf: boolean;
+            /**
+             * Text Status
+             * @enum {string}
+             */
+            text_status: "extracted" | "no_text_layer" | "no_text" | "failed";
+            /**
+             * Snippet
+             * @description Matching passage, or the abstract's start.
+             */
+            snippet: components["schemas"]["Segment"][];
+        };
+        /**
+         * PaperUpdate
+         * @description Only the fields present are changed; ``year: null`` clears the year.
+         */
+        PaperUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Authors */
+            authors?: string[] | null;
+            /** Year */
+            year?: number | null;
+            /** Doi */
+            doi?: string | null;
+            /** Venue */
+            venue?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
         /**
          * PlaneChangeRequest
          * @description Transfer with an inclination change; the orbits' inclinations must differ.
@@ -769,6 +1171,27 @@ export interface components {
             frame?: "ECI";
             initial_orbit: components["schemas"]["PolylineOut"];
             target_orbit: components["schemas"]["PolylineOut"];
+        };
+        /** SearchResponse */
+        SearchResponse: {
+            /** Papers */
+            papers: components["schemas"]["PaperSummary"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Segment */
+        Segment: {
+            /** Text */
+            text: string;
+            /**
+             * Match
+             * @description True for words that matched the query.
+             */
+            match: boolean;
         };
         /** Source */
         Source: {
@@ -891,6 +1314,13 @@ export interface components {
             delta_v_total_ms: number;
             /** Time Of Flight S */
             time_of_flight_s: number;
+        };
+        /** TagCount */
+        TagCount: {
+            /** Tag */
+            tag: string;
+            /** Count */
+            count: number;
         };
         /** TransferResponse */
         TransferResponse: {
@@ -1286,6 +1716,451 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    searchPapers: {
+        parameters: {
+            query?: {
+                /** @description Words and "phrases". */
+                q?: string;
+                year_from?: number | null;
+                year_to?: number | null;
+                source?: ("local" | "arxiv" | "ntrs") | null;
+                tag?: string | null;
+                author?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    libraryStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStats"];
+                };
+            };
+        };
+    };
+    getPaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletePaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updatePaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPaperPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paper_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportBibtex: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated ids. */
+                ids?: string | null;
+                q?: string;
+                year_from?: number | null;
+                year_to?: number | null;
+                source?: ("local" | "arxiv" | "ntrs") | null;
+                tag?: string | null;
+                author?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/x-bibtex": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importPdf: {
+        parameters: {
+            query: {
+                filename: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    searchArxiv: {
+        parameters: {
+            query: {
+                q: string;
+                max_results?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArxivSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The source's rules forbid a request now (see Retry-After). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source failed or answered with something unreadable. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    importArxiv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArxivImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The source's rules forbid a request now (see Retry-After). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source failed or answered with something unreadable. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchNtrs: {
+        parameters: {
+            query: {
+                q: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtrsSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The source's rules forbid a request now (see Retry-After). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source failed or answered with something unreadable. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    importNtrs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NtrsImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The source's rules forbid a request now (see Retry-After). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source failed or answered with something unreadable. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

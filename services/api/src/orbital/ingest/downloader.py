@@ -23,7 +23,9 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+import threading
 import time
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,6 +42,12 @@ USER_AGENT: Final = f"ORBITAL/{__version__} (aerospace research platform; local 
 
 #: Outcomes that are a request to the source (the others are local).
 NETWORK_OUTCOMES: Final = ("downloaded", "not_modified", "http_error", "network_error")
+
+_REDIRECTS: Final = frozenset({301, 302, 303, 307, 308})
+
+#: One request at a time per source in this process (arXiv: "a single
+#: connection at a time"), also when API worker threads fetch concurrently.
+_SOURCE_LOCKS: Final[defaultdict[str, threading.Lock]] = defaultdict(threading.Lock)
 
 _EXTENSIONS: Final = {
     "text/csv": ".csv",
@@ -193,6 +201,10 @@ class Downloader:
     def fetch(self, source: str, url: str) -> FetchResult:
         policy = self.policy(source)
         self._check_url(policy, url)
+        with _SOURCE_LOCKS[policy.name]:
+            return self._fetch(policy, url)
+
+    def _fetch(self, policy: SourcePolicy, url: str) -> FetchResult:
         now = self._clock()
 
         fresh = self._latest_copy(url, since=now - policy.fresh_for_s)
@@ -224,11 +236,19 @@ class Downloader:
             if previous["last_modified"]:
                 headers["If-Modified-Since"] = previous["last_modified"]
 
+        via: str | None = None
         try:
             response = self._client.get(url, headers=headers)
+            target = self._allowed_redirect(policy, response)
+            if target is not None:
+                # One hop, to a host the source's policy names (NTRS serves its
+                # files from pre-signed S3 URLs). The signed URL is not logged.
+                via = urlsplit(target).hostname
+                response = self._client.get(target)
         except httpx.TransportError as error:
             self._log(policy, url, now, "network_error", detail=type(error).__name__)
             raise FetchFailed(f"{policy.title}: network error ({type(error).__name__})") from error
+        served_from = f"served from {via}" if via else None
 
         if response.status_code == 304 and previous is not None:
             fetch_id = self._log(
@@ -248,9 +268,11 @@ class Downloader:
 
         if response.status_code != 200:
             snippet = " ".join(response.text[:300].split())
-            self._log(
-                policy, url, now, "http_error", status=response.status_code, detail=snippet or None
-            )
+            if response.status_code in _REDIRECTS:
+                # Never echo a redirect target: it may carry a signature.
+                snippet = f"redirect to {urlsplit(response.headers.get('location', '')).hostname}"
+            detail = "; ".join(part for part in (served_from, snippet) if part) or None
+            self._log(policy, url, now, "http_error", status=response.status_code, detail=detail)
             raise FetchFailed(
                 f"{policy.title} answered HTTP {response.status_code}"
                 + (f": {snippet}" if snippet else ""),
@@ -271,8 +293,9 @@ class Downloader:
             size=len(content),
             content_type=content_type,
             path=relative,
-            etag=response.headers.get("etag"),
-            last_modified=response.headers.get("last-modified"),
+            etag=None if via else response.headers.get("etag"),
+            last_modified=None if via else response.headers.get("last-modified"),
+            detail=served_from,
         )
         return FetchResult(
             fetch_id=fetch_id,
@@ -286,6 +309,16 @@ class Downloader:
         )
 
     # ------------------------------------------------------------ rules
+
+    @staticmethod
+    def _allowed_redirect(policy: SourcePolicy, response: httpx.Response) -> str | None:
+        if response.status_code not in _REDIRECTS or not policy.redirect_hosts:
+            return None
+        target = str(response.headers.get("location", ""))
+        parts = urlsplit(target)
+        if parts.scheme == "https" and parts.hostname in policy.redirect_hosts:
+            return target
+        return None
 
     @staticmethod
     def _check_url(policy: SourcePolicy, url: str) -> None:

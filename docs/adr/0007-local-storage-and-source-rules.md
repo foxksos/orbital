@@ -1,6 +1,7 @@
 # 0007: Local SQLite storage, and source rules enforced from the download log
 
-- Status: accepted (2026-12-20)
+- Status: accepted (2026-12-20); amended by [0008](0008-paper-library.md), which lets
+  the API download on an explicit request from the user
 - Applies from: milestone R0
 
 ## Context

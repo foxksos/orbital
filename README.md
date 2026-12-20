@@ -7,8 +7,9 @@ generated reports. It runs locally, on public data and local computation,
 with no paid AI service.
 
 
-**Status:** the orbital-mechanics workbench (M0–M3) and the research
-foundations (R0) are done; the paper library (R1) is next.
+**Status:** the orbital-mechanics workbench (M0–M3), the research
+foundations (R0) and the paper library (R1) are done; the data explorer (R2)
+is next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
@@ -20,7 +21,10 @@ foundations (R0) are done; the paper library (R1) is next.
 - `/data`, the public sources ORBITAL downloads from (arXiv, CelesTrak,
   NASA NTRS), each source's rules, and the log of every download with its
   time, license and checksum.
-- `/library`, the paper library: empty until R1 brings imports and search.
+- `/library`, the paper library: add PDFs from your computer, or search
+  arXiv and NASA's Technical Reports Server and add papers from them. Search
+  the full text with filters for year, source, tag and author, tag papers,
+  keep notes, correct metadata, and export BibTeX.
 
 The M4 AI assistant was archived when the direction changed
 ([ADR 0006](docs/adr/0006-research-platform-without-llm.md)). See
@@ -90,8 +94,9 @@ if the API runs somewhere other than `http://127.0.0.1:8000`.
 ORBITAL keeps its database and downloaded files in one data directory:
 `services/api/data` when the API runs with `pnpm dev:api` (gitignored), or
 wherever `ORBITAL_DATA_DIR` points. The containerized stack keeps it in a
-named volume. Downloads from public sources happen only through the
-`orbital` command, within each source's published rules (see `/data`):
+named volume. Downloads from public sources happen through the `orbital`
+command, or when you search or add papers in the Library, always within each
+source's published rules (see `/data`):
 
 ```bash
 cd services/api && uv run orbital ingest sources
@@ -108,6 +113,52 @@ uv run orbital ingest log
 A second fetch of the same URL within CelesTrak's 2-hour update cycle is
 served from the local copy, without a request. `uv run orbital db status`
 shows where the data lives.
+
+### The paper library from the command line
+
+Everything the Library page does is also a command (run from
+`services/api`). Add PDFs, or whole folders of them:
+
+```bash
+uv run orbital library import ~/papers
+```
+
+Search arXiv or NTRS, then add papers by id (`--no-pdf` for metadata and
+abstract only):
+
+```bash
+uv run orbital library arxiv "hohmann transfer"
+```
+
+```bash
+uv run orbital library add-arxiv 2508.03466
+```
+
+```bash
+uv run orbital library ntrs "rendezvous orbit"
+```
+
+```bash
+uv run orbital library add-ntrs 19650002270
+```
+
+Search the library, and export BibTeX (all papers, or one tag):
+
+```bash
+uv run orbital library search '"orbit raising" low thrust'
+```
+
+```bash
+uv run orbital library export --tag thesis --out thesis.bib
+```
+
+Papers added from arXiv or NTRS carry the source's metadata. For a PDF from
+your computer, ORBITAL guesses title, authors and year from the file; check
+them in the paper's details, where they can be edited. arXiv PDFs are for
+personal research use, so ORBITAL keeps them in the data directory and
+serves them only to you. Set `ORBITAL_SERVE_PDFS=0` if the API is ever
+reachable by others. Each NTRS record's copyright status is stored and
+shown with the paper.
 
 ### The containerized stack
 

@@ -3,6 +3,7 @@ import {
   FORWARDED_REQUEST_HEADERS,
   FORWARDED_RESPONSE_HEADERS,
   apiBaseUrl,
+  hasRequestBody,
   pickHeaders,
   upstreamUrl,
 } from "@/lib/proxy";
@@ -18,7 +19,7 @@ async function forward(request: NextRequest, { params }: Context): Promise<Respo
     return Response.json({ detail: "Not Found" }, { status: 404 });
   }
 
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const hasBody = hasRequestBody(request.method);
   // `duplex: "half"` is required by Node's fetch to stream a request body.
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
@@ -43,4 +44,4 @@ async function forward(request: NextRequest, { params }: Context): Promise<Respo
   });
 }
 
-export { forward as GET, forward as POST };
+export { forward as DELETE, forward as GET, forward as PATCH, forward as POST };

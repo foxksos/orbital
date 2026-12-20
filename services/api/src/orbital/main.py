@@ -8,10 +8,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import errors, health, sources, v1
+from orbital.api import errors, health, library, sources, v1
 from orbital.dependencies import native_core_ok
 from orbital.storage import data_dir as configured_data_dir
 from orbital.storage import open_database
@@ -42,8 +43,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
-    """Build the app; ``data_dir`` defaults to ``ORBITAL_DATA_DIR`` (or ``./data``)."""
+def create_app(
+    data_dir: Path | None = None, transport: httpx.BaseTransport | None = None
+) -> FastAPI:
+    """Build the app; ``data_dir`` defaults to ``ORBITAL_DATA_DIR`` (or ``./data``).
+
+    ``transport`` replaces the network for downloads (tests use a scripted one).
+    """
     app = FastAPI(
         title="ORBITAL API",
         version=__version__,
@@ -52,9 +58,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     )
     app.state.data_dir = data_dir or configured_data_dir()
     app.state.storage_error = None
+    app.state.transport = transport
     app.include_router(health.router)
     app.include_router(v1.router)
     app.include_router(sources.router)
+    app.include_router(library.router)
     errors.install(app)
     return app
 

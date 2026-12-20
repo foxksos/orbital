@@ -258,6 +258,46 @@ def test_redirects_are_reported_not_followed(downloader: Downloader, server: Ser
     assert len(server.requests) == 1
 
 
+NTRS_PDF = "https://ntrs.nasa.gov/api/citations/19650002270/downloads/19650002270.pdf"
+S3 = "https://sti-public.s3.us-gov-west-1.amazonaws.com/19650002270/19650002270.pdf"
+
+
+def test_ntrs_follows_one_redirect_to_its_s3_bucket(downloader: Downloader, server: Server) -> None:
+    signed = f"{S3}?AWSAccessKeyId=EXAMPLE&Expires=1&Signature=SECRET"
+    server.reply(status=302, content=b"Found", location=signed)
+    server.reply(content=b"%PDF-1.4 fake", **{"content-type": "application/pdf"})
+    result = downloader.fetch("ntrs", NTRS_PDF)
+    assert result.outcome == "downloaded"
+    assert result.path.suffix == ".pdf"
+    assert [str(r.url) for r in server.requests] == [NTRS_PDF, signed]
+    row = downloader._conn.execute("SELECT url, detail FROM fetches").fetchone()
+    assert row["url"] == NTRS_PDF
+    assert row["detail"] == "served from sti-public.s3.us-gov-west-1.amazonaws.com"
+    dump = "".join(str(tuple(r)) for r in downloader._conn.execute("SELECT * FROM fetches"))
+    assert "Signature" not in dump
+
+
+def test_redirects_elsewhere_are_errors_without_echoing_the_target(
+    downloader: Downloader, server: Server
+) -> None:
+    server.reply(status=302, content=b"", location="https://evil.example/x?token=SECRET")
+    with pytest.raises(FetchFailed, match=r"HTTP 302: redirect to evil\.example"):
+        downloader.fetch("ntrs", NTRS_PDF)
+    assert len(server.requests) == 1
+    dump = "".join(str(tuple(r)) for r in downloader._conn.execute("SELECT * FROM fetches"))
+    assert "SECRET" not in dump
+
+
+def test_only_one_redirect_hop_is_followed(downloader: Downloader, server: Server) -> None:
+    server.reply(status=302, content=b"", location=S3)
+    server.reply(status=302, content=b"", location=f"{S3}?again=1")
+    with pytest.raises(FetchFailed, match="HTTP 302"):
+        downloader.fetch("ntrs", NTRS_PDF)
+    assert len(server.requests) == 2
+    detail = downloader._conn.execute("SELECT detail FROM fetches").fetchone()[0]
+    assert detail.startswith("served from sti-public")
+
+
 def test_a_server_error_pauses_the_whole_source(
     downloader: Downloader, server: Server, clock: Clock
 ) -> None:

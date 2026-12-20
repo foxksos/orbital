@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from orbital.cli import main
 from orbital.main import create_app
-from orbital.storage import open_database
+from orbital.storage import MIGRATIONS, open_database
 
 STATIONS = "https://celestrak.org/NORAD/elements/gp.php?GROUP=STATIONS&FORMAT=csv"
 
@@ -77,7 +77,7 @@ def test_download_log_newest_first_with_filter(client: TestClient, isolated_data
 
 def test_health_reports_storage(client: TestClient) -> None:
     body = client.get("/health").json()
-    assert body["storage"] == {"ok": True, "schema_version": 1}
+    assert body["storage"] == {"ok": True, "schema_version": len(MIGRATIONS)}
 
 
 def test_unusable_storage_degrades_health_but_not_calculations(tmp_path: Path) -> None:
@@ -98,7 +98,7 @@ def test_cli_db_status(isolated_data_dir: Path, capsys: pytest.CaptureFixture[st
     assert main(["db", "status"]) == 0
     out = capsys.readouterr().out
     assert str(isolated_data_dir) in out
-    assert "schema version  1" in out
+    assert f"schema version  {len(MIGRATIONS)}" in out
 
 
 def test_cli_sources(capsys: pytest.CaptureFixture[str]) -> None:

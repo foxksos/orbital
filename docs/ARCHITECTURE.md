@@ -237,9 +237,16 @@ services/api/
       model_card.py  # assumptions and limits (single source for /v1/model-card)
       models.py      # Pydantic I/O with units and bounds
       service.py     # request -> response: guards, physics, trajectories, comparison
-    api/         # FastAPI routers (thin): v1 physics, sources and download log, health
+    api/         # FastAPI routers (thin): v1 physics, library, sources and download log, health
     storage/     # the SQLite database, data directory, migrations
     ingest/      # source rules (sources.py) and the download layer (downloader.py)
+    library/     # the paper library (R1)
+      pdf.py         # text and metadata from a PDF (pypdf)
+      store.py       # papers, duplicates, FTS5 search, tags, notes
+      sources.py     # arXiv Atom and NTRS JSON: URLs and parsers
+      importers.py   # local PDF, arXiv and NTRS imports
+      bibtex.py      # BibTeX export
+      cli.py         # `orbital library ...`
     cli.py       # the `orbital` command
   tests/
 ```
@@ -258,6 +265,14 @@ Endpoints (all SI internally; the UI converts for display):
 | GET | `/v1/model-card` | Constants, assumptions and validity limits |
 | GET | `/v1/sources` | Public data sources, their rules and current state (R0) |
 | GET | `/v1/fetches` | The download log, newest first (R0) |
+| GET | `/v1/library/papers` | Full-text search with filters (year, source, tag, author), paged; snippets (R1) |
+| GET | `/v1/library/stats` | Counts by source, year range, tags |
+| GET, PATCH, DELETE | `/v1/library/papers/{id}` | One paper; edit title, authors, year, DOI, venue, tags, notes; remove |
+| GET | `/v1/library/papers/{id}/pdf` | The stored PDF, to the local user (off with `ORBITAL_SERVE_PDFS=0`) |
+| GET | `/v1/library/export.bib` | BibTeX for chosen papers or a filtered set |
+| POST | `/v1/library/import/pdf` | Upload a PDF (raw body, up to 200 MB) |
+| GET | `/v1/library/arxiv/search`, `/v1/library/ntrs/search` | Search a source (downloads, within its rules) |
+| POST | `/v1/library/import/arxiv`, `/v1/library/import/ntrs` | Import one record, with its PDF if asked |
 
 Every maneuver response has this shape:
 
@@ -320,9 +335,43 @@ Redirects are reported, not followed. Requests identify the software and
 never the person running it, and ask for gzip. Every outcome is a row in the
 `fetches` table: source, URL, time, outcome, HTTP status, size, SHA-256,
 content type, license and detail. The rules are read back from that log,
-so they hold across restarts. Downloads happen only through the `orbital`
-command (or a schedule, from R2), never because a page opened. The API only
-reads.
+so they hold across restarts. Downloads happen through the `orbital`
+command, or through the API when the user submits a search or presses Add
+in the Library ([ADR 0008](adr/0008-paper-library.md)), never because a page
+opened.
+
+### 4.1 The paper library (R1)
+
+Decided in [ADR 0008](adr/0008-paper-library.md).
+
+**Papers** are rows in `papers` (migration 2) with their authors in order,
+tags, license, NTRS copyright status, text status and the download that
+brought them (`fetch_id`). DOI, arXiv id, NTRS id and PDF checksum are each
+unique. An import that matches one returns the existing paper before
+downloading anything. Uploaded PDFs are copied to
+`papers/local/<sha256>.pdf` in the data directory; arXiv and NTRS PDFs stay
+where the downloader stored them, under `raw/`.
+
+**Three routes in:**
+
+| Route | Metadata from | Text from | License recorded |
+|---|---|---|---|
+| Local PDF | The PDF (best guesses, editable; order in `pdf.py`) | The PDF (pypdf) | The PDF's own, if its metadata names one |
+| arXiv | The Atom API record (CC0) | The PDF, if imported with it | The PDF's license, else arXiv's default |
+| NTRS | The citation record | NASA's text file, else the PDF | Copyright status, and "cite NASA STI" |
+
+**Search** is an FTS5 table over title, authors, abstract, body and notes,
+ranked by BM25 with weights 10/5/3/1/2, porter stemming and diacritics
+folded. User input is quoted before it reaches FTS5. Hyphenated words
+become phrases, and the last word gets a prefix match, so search works
+while typing. Results carry highlighted snippets as text segments, never as
+HTML.
+
+**Verified (exit check, 2026-12-20).** 50 papers were imported for real
+(20 arXiv, 20 NTRS, 10 local PDFs). Metadata matched the source records for
+all 40 source imports. Random three-word title phrases and five-word
+full-text phrases found the right paper in the top three for 50 of 50 and
+35 of 35 papers.
 
 ---
 
