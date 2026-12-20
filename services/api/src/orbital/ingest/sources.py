@@ -118,4 +118,27 @@ NTRS: Final = SourcePolicy(
     redirect_hosts=frozenset({"sti-public.s3.us-gov-west-1.amazonaws.com"}),
 )
 
-POLICIES: Final[dict[str, SourcePolicy]] = {p.name: p for p in (ARXIV, CELESTRAK, NTRS)}
+NASA_ISS: Final = SourcePolicy(
+    name="nasa-iss",
+    title="NASA ISS trajectory data",
+    provides=(
+        "The ISS's predicted trajectory from NASA's Trajectory Operations and Planning: "
+        "CCSDS OEM state vectors in J2000, used to check SGP4."
+    ),
+    hosts=frozenset({"nasa-public-data.s3.amazonaws.com"}),
+    # No rate limit is published; one request a second is ORBITAL's choice.
+    min_interval_s=1.0,
+    # The file is republished every few days; once a day is plenty.
+    fresh_for_s=DAY,
+    stop_statuses=frozenset({403, 404}),
+    stop_for_s=DAY,
+    server_error_pause_s=10 * 60,
+    max_errors=5,
+    error_window_s=HOUR,
+    license="U.S. Government work: public domain in the United States (data.nasa.gov: us-pd).",
+    citation="NASA Johnson Space Center, Trajectory Operations and Planning (ISS OEM)",
+    rules_url="https://www.nasa.gov/general/spaceflight-nasa-gov-has-been-retired/",
+    notes="State vectors every 4 minutes for about two weeks, with planned maneuvers.",
+)
+
+POLICIES: Final[dict[str, SourcePolicy]] = {p.name: p for p in (ARXIV, CELESTRAK, NTRS, NASA_ISS)}

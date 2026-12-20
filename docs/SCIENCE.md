@@ -202,3 +202,71 @@ perigee and 1.9 km for the apogee, 95 % within 3.7 km. The largest
 differences belong to objects being maneuvered (new launches in transfer
 orbits, satellites being raised), whose SATCAT entries probably come from
 a different element set. Periods agree to 0.03 min for 95 % of objects.
+
+---
+
+## 6. Real satellites: SGP4, frames and passes
+
+The satellite pages (`/satellites/<NORAD id>`) and `orbital analysis`
+propagate catalog element sets (§5) with SGP4.
+
+- **Propagator.** The `sgp4` library (2.27): David Vallado's reference
+  implementation of SGP4/SDP4, initialized from each OMM element set with
+  WGS-72 constants and the "improved" operation mode, as the element sets
+  are fitted. ORBITAL does not reimplement SGP4.
+- **Frames** (Astropy 8.0.3). SGP4's TEME → ITRS by the GMST (IAU 1982)
+  rotation SGP4 is defined with, plus polar motion; ITRS → GCRS by IAU
+  2006/2000A precession-nutation. Geodetic coordinates on WGS-84.
+- **Earth orientation data** (UT1 − UTC, polar motion): the IERS
+  finals2000A file bundled by `astropy-iers-data` (dated 2026-12-14,
+  locked in `uv.lock`), measured values followed by a year of predictions
+  (to December 2027). Astropy's own background downloads are off: ORBITAL
+  downloads only through its rule-checking layer. Updating the package
+  updates the data. Beyond the predictions Astropy warns and holds the last
+  values, which matters far less than SGP4's own error.
+- **Ground tracks** are the sub-satellite points (geodetic latitude and
+  longitude, height above the ellipsoid).
+- **Passes** over a ground station: the elevation is sampled every 1/150
+  of the period (10 s to 2 min), and each rise, set and highest point is
+  refined to the second. Elevation is geometric, from the station's local
+  east-north-up frame: refraction, which lifts objects near the horizon by
+  about 0.5°, is not applied, and "a pass" says nothing about the satellite
+  being sunlit or visible to the eye.
+- **Accuracy** is SGP4's: about 1 km at the element set's epoch, growing by
+  a few kilometres a day, almost all of it along the track (drag). Every
+  result names its element set, that set's age and the download it came
+  from; the pages mark sets more than 3 days old.
+
+### 6.1 Validation
+
+| Check | Result | Reference |
+|---|---|---|
+| Vallado's SGP4 verification set, through ORBITAL's own path (OMM record in, absolute UTC times) | 710 states of 32 satellites within **1.2 cm and 0.012 mm/s**; case 33334 (built to trigger error 3) rejected, as by the library | `SGP4-VER.TLE` and `tcppver.out`, shipped with `sgp4` |
+| TEME → ITRS, satellite 5 at 2004-04-06 07:51:28.386 UTC | within **0.29 m** (Vallado's Earth orientation values for that day differ slightly from IERS's final ones) | Vallado et al. 2006, "Revisiting Spacetrack Report #3" |
+| TEME → GCRS, same state | within **4 mm** and 0.05 mm/s | same |
+| Pass times and highest elevations | every rise and set within 1 s, the highest elevation within 0.01°, of a brute-force one-second scan | the same SGP4 and frames, sampled every second |
+| ISS position against NASA's own ephemeris (below) | **0.5–0.7 km RMS** within a day before the element set's epoch; 2–3 km a day after; radial 0.1 km, cross-track 0.2 km | NASA JSC Trajectory Operations and Planning, ISS OEM (J2000) |
+
+**The ISS against an independent reference (2026-12-20).** NASA publishes
+the ISS's predicted trajectory (a CCSDS OEM in J2000, state vectors every 4
+minutes, here created 2026-12-18 16:54 UTC) from its own navigation, not
+from the radar and optical tracking behind GP data. ORBITAL compared two
+real ISS element sets from CelesTrak with it, in the ephemeris's own
+radial / in-track / cross-track frame (EME2000 and GCRS differ by 23 mas,
+under 1 m here). For the element set of 2026-12-19 18:30 UTC:
+
+| Element set age (days) | RMS distance (km) | Max (km) | Radial RMS | In-track RMS | Cross-track RMS |
+|---|---|---|---|---|---|
+| −2 to −1 | 0.48 | 1.33 | 0.14 | 0.43 | 0.18 |
+| −1 to 0 | 0.64 | 1.46 | 0.11 | 0.60 | 0.17 |
+| 0 to 1 | 2.61 | 5.09 | 0.11 | 2.60 | 0.18 |
+| 1 to 2 | 6.27 | 9.05 | 0.13 | 6.26 | 0.29 |
+| 2 to 4 | 14.9 | 23.0 | 0.14 | 14.9 | 0.52 |
+| 4 to 8 | 49.4 | 77.0 | 0.25 | 49.4 | 0.97 |
+| 8 to 16 | 141 | 202 | 1.55 | 141 | 1.59 |
+
+This is the accuracy SGP4 claims: about a kilometre near the epoch, growing
+along the track as drag acts differently from the element set's mean drag
+term. Some of the late growth is the NASA file's own prediction error (it
+is a forecast, too). `orbital analysis validate-iss` repeats the
+comparison with the newest data, and a test keeps a real excerpt of both.

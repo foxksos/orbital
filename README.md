@@ -8,8 +8,9 @@ with no paid AI service.
 
 
 **Status:** the orbital-mechanics workbench (M0–M3), the research
-foundations (R0), the paper library (R1) and the data explorer (R2) are
-done; orbital analysis (R3) is next.
+foundations (R0), the paper library (R1), the data explorer (R2) and the
+SGP4 core of orbital analysis (R3a) are done; R3b (real satellites in 3D,
+population statistics, J2 and Lambert) is next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
@@ -23,8 +24,12 @@ done; orbital analysis (R3) is next.
   by regime, inclination, mean perigee and apogee and data age, export CSV
   that names the download every row came from, and have chosen groups
   refreshed on schedule. Below it, the public sources ORBITAL downloads
-  from (arXiv, CelesTrak, NASA NTRS), their rules, and the log of every
-  download with its time, license and checksum.
+  from (arXiv, CelesTrak, NASA NTRS, NASA's ISS trajectory), their rules,
+  and the log of every download with its time, license and checksum.
+- `/satellites/<NORAD id>`, one satellite propagated with SGP4 (open it
+  from the catalog): where it is now, its ground track on a world map, and
+  its passes over a ground station you enter, each result naming the
+  element set and download it came from.
 - `/library`, the paper library: add PDFs from your computer, or search
   arXiv and NASA's Technical Reports Server and add papers from them. Search
   the full text with filters for year, source, tag and author, tag papers,
@@ -144,6 +149,22 @@ turn that off, and refresh from cron instead:
 ```text
 17 */2 * * *  cd /path/to/orbital/services/api && uv run orbital data refresh
 ```
+
+### Satellite analysis from the command line
+
+With a group downloaded (above), SGP4 answers for any satellite in it:
+
+```bash
+uv run orbital analysis where 25544
+```
+
+```bash
+uv run orbital analysis passes 25544 --lat 51.4779 --lon -0.0015 --days 2
+```
+
+`orbital analysis validate-iss` downloads NASA's published ISS trajectory
+and shows how far SGP4 is from it, by the element set's age (SCIENCE.md
+§6.1).
 
 ### The paper library from the command line
 

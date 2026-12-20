@@ -28,7 +28,7 @@ views, the model card) is the foundation the research features build on.
 > **A local research workspace: your papers, current public orbital data,
 > and analysis of that data with its assumptions stated.**
 
-The MVP is **R0–R3 plus a basic report** (part of R5). R4's charts grow
+The MVP is **R0–R3 (R3a and R3b) plus a basic report** (part of R5). R4's charts grow
 alongside R2 and R3; R5 completes reports once their parts exist.
 
 | In the MVP | Later |
@@ -198,19 +198,34 @@ objects) became a snapshot; the export's 16,954 rows all name that
 download, whose file checksum matches. Mean heights agree with CelesTrak's
 own SATCAT to a median of 2 km (ISS, GPS and GOES-16 within 1 km).
 
-### R3: Orbital analysis (L, can be split up)
-*Depends on R2 for data; the analysis code depends only on M1.*
-- SGP4 propagation of GP data (the `sgp4` library), checked against its
-  official verification vectors.
-- Astropy for time scales and frames (TEME → GCRS/ITRS), with its Earth
-  orientation data cached for offline use.
-- Real satellites in the 3D view, labeled with their model (SGP4) and data
-  age; ground tracks; passes over a ground station.
-- Population statistics (altitude, inclination, regimes).
-- From the old M5: J2 drift, Lambert, the rocket equation.
+### R3a: Orbital analysis, SGP4 core (M): done
+*Depends on R2 for data.* R3 was split in two (ADR 0010).
+- SGP4 propagation of catalog element sets (the `sgp4` library), checked
+  against its official verification vectors through ORBITAL's own path.
+- Astropy for time scales and frames (TEME → ITRS/GCRS), with the IERS
+  Earth orientation data bundled for offline use (no background downloads).
+- Ground tracks and passes over a ground station; a satellite page linked
+  from the catalog; `orbital analysis where|passes|validate-iss`.
+- NASA's ISS ephemeris as a source, the independent reference.
 
 **Exit:** propagation matches the SGP4 verification vectors; the ISS's
 position agrees with an independent reference to the accuracy SGP4 claims.
+**Status:** met (2026-12-20). 710 verification states of 32 satellites
+within 1.2 cm; Vallado's frame example within 0.29 m (ITRF) and 4 mm
+(GCRF); the ISS within 0.5–0.7 km RMS of NASA's ephemeris near the element
+set's epoch, growing a few kilometres a day along the track (SCIENCE.md
+§6.1).
+
+### R3b: Orbital analysis, the rest (M)
+*Depends on R3a.*
+- Real satellites in the 3D view, labeled with their model (SGP4) and data
+  age, drawn from positions the backend computes.
+- Population statistics (altitude, inclination, regimes) for a snapshot.
+- From the old M5: J2 drift, Lambert, the rocket equation.
+
+**Exit:** a chosen set of catalog satellites flies in the 3D view at the
+positions the satellite pages report; the population statistics match the
+catalog's counts.
 
 ### R4: Research visualizations (M)
 *Grows alongside R2 and R3.*
@@ -245,13 +260,15 @@ graph LR
   M3[M0–M3 Workbench] --> R0[R0 Research foundations]
   R0 --> R1[R1 Paper library]
   R0 --> R2[R2 Data explorer]
-  R2 --> R3[R3 Orbital analysis]
+  R2 --> R3[R3a SGP4 core]
+  R3 --> R3b[R3b 3D, statistics, J2/Lambert]
   R2 -.-> R4[R4 Visualizations]
   R3 -.-> R4
+  R3b -.-> R4
   R1 --> R5[R5 Reports]
   R3 --> R5
   R4 --> R5
-  R3 --> MVP((MVP: R0–R3 + basic report))
+  R3b --> MVP((MVP: R0–R3b + basic report))
   R1 --> MVP
 ```
 
@@ -267,7 +284,9 @@ External dependencies:
 | CelesTrak GP data | R2 | One download per 2-hour update (enforced); OMM CSV; SGP4 |
 | `pypdf` 7.4 | R1 | BSD; text and metadata extraction |
 | `sgp4` 2.27 | R2, R3 | MIT; Vallado's SGP4 implementation, pinned exactly |
-| `astropy`, `matplotlib` | R3, R4 | Added when first used |
+| `astropy` 8.0.3 (+ `astropy-iers-data`) | R3a | BSD; frames and time scales; IERS data bundled, locked |
+| NASA ISS trajectory data | R3a | Public domain; the independent check of SGP4 |
+| `matplotlib` | R4 | Added when first used |
 
 ---
 

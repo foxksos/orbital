@@ -471,10 +471,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/analysis/satellites/{norad_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a satellite is at a time (default: now), by SGP4 */
+        get: operations["satelliteState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ground track: sub-satellite points over time, by SGP4 */
+        get: operations["satelliteTrack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/passes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Passes of a satellite over a ground station, by SGP4 */
+        get: operations["satellitePasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysisModel */
+        AnalysisModel: {
+            /** Propagator */
+            propagator: string;
+            /** Frames */
+            frames: string;
+            /** Earth Orientation */
+            earth_orientation: string;
+            /** Accuracy */
+            accuracy: string;
+        };
         /** ArxivCandidate */
         ArxivCandidate: {
             /** Arxiv Id */
@@ -715,6 +777,31 @@ export interface components {
              */
             version: string | null;
         };
+        /** ElementSet */
+        ElementSet: {
+            /** Norad Id */
+            norad_id: number;
+            /** Object Name */
+            object_name: string;
+            /** Object Id */
+            object_id: string | null;
+            /** Regime */
+            regime: string | null;
+            /**
+             * Epoch
+             * Format: date-time
+             */
+            epoch: string;
+            /** Perigee Km */
+            perigee_km: number | null;
+            /** Apogee Km */
+            apogee_km: number | null;
+            /** Inclination Deg */
+            inclination_deg: number;
+            /** Period Min */
+            period_min: number | null;
+            snapshot: components["schemas"]["SnapshotInfo"];
+        };
         /** ErrorOut */
         ErrorOut: {
             /** Code */
@@ -778,6 +865,20 @@ export interface components {
              * @description Entries matching the filter.
              */
             total: number;
+        };
+        /** GroundPoint */
+        GroundPoint: {
+            /**
+             * Time
+             * Format: date-time
+             */
+            time: string;
+            /** Lat Deg */
+            lat_deg: number;
+            /** Lon Deg */
+            lon_deg: number;
+            /** Height Km */
+            height_km: number;
         };
         /** GroupStatus */
         GroupStatus: {
@@ -1247,6 +1348,60 @@ export interface components {
             /** Tags */
             tags?: string[] | null;
         };
+        /** PassOut */
+        PassOut: {
+            /**
+             * Rise
+             * @description Null: already above the threshold at the start.
+             */
+            rise: string | null;
+            /** Rise Azimuth Deg */
+            rise_azimuth_deg: number | null;
+            /**
+             * Culmination
+             * Format: date-time
+             */
+            culmination: string;
+            /** Max Elevation Deg */
+            max_elevation_deg: number;
+            /** Culmination Azimuth Deg */
+            culmination_azimuth_deg: number;
+            /** Range At Culmination Km */
+            range_at_culmination_km: number;
+            /**
+             * Set
+             * @description Null: still above the threshold at the end.
+             */
+            set: string | null;
+            /** Set Azimuth Deg */
+            set_azimuth_deg: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /**
+             * Age Days
+             * @description Element set age at the culmination.
+             */
+            age_days: number;
+        };
+        /** PassesResponse */
+        PassesResponse: {
+            element_set: components["schemas"]["ElementSet"];
+            station: components["schemas"]["Station"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Days */
+            days: number;
+            /** Min Elevation Deg */
+            min_elevation_deg: number;
+            /** Passes */
+            passes: components["schemas"]["PassOut"][];
+            /** Notes */
+            notes: string[];
+            model: components["schemas"]["AnalysisModel"];
+        };
         /**
          * PlaneChangeRequest
          * @description Transfer with an inclination change; the orbits' inclinations must differ.
@@ -1529,6 +1684,35 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Source"][];
         };
+        /** StateResponse */
+        StateResponse: {
+            element_set: components["schemas"]["ElementSet"];
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Age Days
+             * @description Days from the element set's epoch to this time.
+             */
+            age_days: number;
+            teme: components["schemas"]["Vector"];
+            gcrs: components["schemas"]["Vector"];
+            ground: components["schemas"]["GroundPoint"];
+            /** Speed Km S */
+            speed_km_s: number;
+            model: components["schemas"]["AnalysisModel"];
+        };
+        /** Station */
+        Station: {
+            /** Lat Deg */
+            lat_deg: number;
+            /** Lon Deg */
+            lon_deg: number;
+            /** Height M */
+            height_m: number;
+        };
         /**
          * StorageStatus
          * @description The local database (papers, datasets and the download log).
@@ -1586,6 +1770,20 @@ export interface components {
             tag: string;
             /** Count */
             count: number;
+        };
+        /** TrackResponse */
+        TrackResponse: {
+            element_set: components["schemas"]["ElementSet"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Step S */
+            step_s: number;
+            /** Points */
+            points: components["schemas"]["GroundPoint"][];
+            model: components["schemas"]["AnalysisModel"];
         };
         /** TrackingUpdate */
         TrackingUpdate: {
@@ -1660,6 +1858,13 @@ export interface components {
             condition: string;
             /** Explanation */
             explanation: string;
+        };
+        /** Vector */
+        Vector: {
+            /** R Km */
+            r_km: number[];
+            /** V Km S */
+            v_km_s: number[];
         };
     };
     responses: never;
@@ -2647,6 +2852,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteState: {
+        parameters: {
+            query?: {
+                /** @description UTC (default: now). */
+                at?: string | null;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteTrack: {
+        parameters: {
+            query?: {
+                /** @description UTC (default: now). */
+                start?: string | null;
+                minutes?: number;
+                step_s?: number;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satellitePasses: {
+        parameters: {
+            query: {
+                /** @description Degrees, north positive. */
+                lat: number;
+                /** @description Degrees, east positive. */
+                lon: number;
+                height_m?: number;
+                min_elevation?: number;
+                days?: number;
+                /** @description UTC (default: now). */
+                start?: string | null;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassesResponse"];
                 };
             };
             /** @description Validation Error */

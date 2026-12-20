@@ -237,7 +237,7 @@ services/api/
       model_card.py  # assumptions and limits (single source for /v1/model-card)
       models.py      # Pydantic I/O with units and bounds
       service.py     # request -> response: guards, physics, trajectories, comparison
-    api/         # FastAPI routers (thin): v1 physics, library, catalog, sources and download log, health
+    api/         # FastAPI routers (thin): v1 physics, library, catalog, analysis, sources and download log, health
     storage/     # the SQLite database, data directory, migrations
     ingest/      # source rules (sources.py) and the download layer (downloader.py)
     library/     # the paper library (R1)
@@ -253,6 +253,13 @@ services/api/
       store.py       # snapshots, element sets, filters, retention, CSV export
       refresh.py     # downloads within CelesTrak's rules; the scheduler thread
       cli.py         # `orbital data ...`
+    analysis/    # real satellites (R3a)
+      propagation.py # SGP4 (the sgp4 library) from stored element sets
+      frames.py      # TEME → ITRS/GCRS (Astropy, bundled IERS data), geodetic, look angles
+      passes.py      # ground tracks; passes over a ground station
+      oem.py         # CCSDS OEM reader (NASA's ISS ephemeris)
+      validation.py  # SGP4 against an ephemeris, in radial/in-track/cross-track
+      cli.py         # `orbital analysis ...`
     cli.py       # the `orbital` command
   tests/
 ```
@@ -285,6 +292,9 @@ Endpoints (all SI internally; the UI converts for display):
 | GET | `/v1/data/satellites` | A snapshot's element sets, filtered (regime, inclination, heights, data age, name or id), sorted, paged |
 | GET | `/v1/data/satellites.csv` | The same, as CSV with the provenance of every row |
 | GET | `/v1/data/snapshots` | Snapshots kept, newest first |
+| GET | `/v1/analysis/satellites/{norad_id}/state` | Where a catalog satellite is (default: now): TEME, GCRS, geodetic, with its element set and model (R3a) |
+| GET | `/v1/analysis/satellites/{norad_id}/track` | Its ground track over a time window |
+| GET | `/v1/analysis/satellites/{norad_id}/passes` | Its passes over a ground station (rise, highest point, set, azimuths, range) |
 
 Every maneuver response has this shape:
 
@@ -430,6 +440,36 @@ how the derived values were computed.
 (16,954 objects) became snapshot 1; its rows, the export and the file
 checksum all trace to download #1. Mean heights agree with CelesTrak's
 SATCAT to a median of 2 km.
+
+### 4.3 Real satellites (R3a)
+
+Decided in [ADR 0010](adr/0010-sgp4-analysis.md); the physics and its
+validation are in [SCIENCE.md §6](SCIENCE.md).
+
+**From element set to answer.** The analysis endpoints take a NORAD
+catalog number, look up its newest element set in the catalog (or one from
+a given snapshot; migration 5 indexes element sets by catalog number),
+initialize SGP4 from its OMM fields, propagate to the requested UTC times
+(vectorized), and convert TEME states with Astropy: to ITRS for the ground
+and for a station's view, to GCRS for an inertial state. Three days of
+30-second samples (8,640 states) propagate and convert in about 50 ms; a
+search for passes over 3 days takes about 0.1 s.
+
+**What every answer carries.** The element set (name, epoch, regime) with
+the snapshot and download it came from, the time's distance from the
+epoch, and the model: propagator, frames, Earth orientation data (with
+its version) and the accuracy to expect.
+
+**The satellite page** (`/satellites/<id>`, linked from every row of the
+catalog) shows the position now (refreshed every 10 s), the ground track
+of the last orbit and the next two on a world map (with a table view), and
+passes over a ground station that the user enters and that stays in their
+browser.
+
+**Checking SGP4.** `orbital analysis validate-iss` downloads NASA's ISS
+ephemeris (the `nasa-iss` source) and compares it with SGP4 from the
+newest ISS element set, by element-set age, in radial, in-track and
+cross-track components.
 
 ---
 

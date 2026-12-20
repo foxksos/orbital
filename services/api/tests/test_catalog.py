@@ -390,3 +390,17 @@ def test_a_refused_refresh_says_when_to_retry(
     with pytest.raises(Refused):
         refresh_group(catalog, downloader, "weather")  # the whole source pauses
     assert next_download_at(catalog.conn, "weather", clock[0]) is not None
+
+
+def test_a_satellites_newest_element_set(catalog: Catalog) -> None:
+    older = _snapshot(catalog, parse_omm_csv(FIXTURE), sha="1" * 64, at=1.0)
+    newer = _snapshot(catalog, parse_omm_csv(MIXED), sha="2" * 64, at=2.0)
+    found = catalog.element_set(25544)
+    assert found is not None
+    record, snapshot = found
+    assert (record.object_name, snapshot.id) == ("ISS (ZARYA)", newer)
+    pinned = catalog.element_set(25544, older)
+    assert pinned is not None
+    assert pinned[1].id == older
+    assert catalog.element_set(36086, newer) is None  # not in that snapshot
+    assert catalog.element_set(1) is None

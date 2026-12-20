@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDebounced } from "@/lib/useDebounced";
 import {
@@ -56,7 +57,9 @@ const COLUMNS: { key: SortKey | null; label: string; numeric?: boolean; title?: 
 function Row({ s }: { s: Satellite }) {
   return (
     <tr>
-      <td>{s.object_name}</td>
+      <td>
+        <Link href={`/satellites/${s.norad_id}`}>{s.object_name}</Link>
+      </td>
       <td className={styles.num}>{s.norad_id}</td>
       <td className={styles.mono}>{s.object_id ?? "–"}</td>
       <td>{s.regime ?? "Unknown"}</td>

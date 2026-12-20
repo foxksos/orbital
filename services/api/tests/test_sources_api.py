@@ -31,7 +31,7 @@ def _log_rows(directory: Path, rows: list[tuple[str, str, float, str, int | None
 def test_sources_list_their_rules_and_state(client: TestClient) -> None:
     body = client.get("/v1/sources").json()
     by_name = {s["name"]: s for s in body["sources"]}
-    assert set(by_name) == {"arxiv", "celestrak", "ntrs"}
+    assert set(by_name) == {"arxiv", "celestrak", "nasa-iss", "ntrs"}
     celestrak = by_name["celestrak"]
     assert celestrak["hosts"] == ["celestrak.org"]
     assert celestrak["rules"]["fresh_for_s"] == 7200

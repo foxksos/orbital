@@ -1838,10 +1838,373 @@
           }
         }
       }
+    },
+    "/v1/analysis/satellites/{norad_id}/state": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "Where a satellite is at a time (default: now), by SGP4",
+        "operationId": "satelliteState",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "At"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/track": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "A ground track: sub-satellite points over time, by SGP4",
+        "operationId": "satelliteTrack",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Start"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 4320,
+              "exclusiveMinimum": 0,
+              "default": 180.0,
+              "title": "Minutes"
+            }
+          },
+          {
+            "name": "step_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 600,
+              "minimum": 5,
+              "default": 30.0,
+              "title": "Step S"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/passes": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "Passes of a satellite over a ground station, by SGP4",
+        "operationId": "satellitePasses",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "description": "Degrees, north positive.",
+              "title": "Lat"
+            },
+            "description": "Degrees, north positive."
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "description": "Degrees, east positive.",
+              "title": "Lon"
+            },
+            "description": "Degrees, east positive."
+          },
+          {
+            "name": "height_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 9000,
+              "minimum": -500,
+              "default": 0.0,
+              "title": "Height M"
+            }
+          },
+          {
+            "name": "min_elevation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 89,
+              "minimum": 0,
+              "default": 10.0,
+              "title": "Min Elevation"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10.0,
+              "exclusiveMinimum": 0,
+              "default": 2.0,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Start"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnalysisModel": {
+        "properties": {
+          "propagator": {
+            "type": "string",
+            "title": "Propagator"
+          },
+          "frames": {
+            "type": "string",
+            "title": "Frames"
+          },
+          "earth_orientation": {
+            "type": "string",
+            "title": "Earth Orientation"
+          },
+          "accuracy": {
+            "type": "string",
+            "title": "Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "propagator",
+          "frames",
+          "earth_orientation",
+          "accuracy"
+        ],
+        "title": "AnalysisModel"
+      },
       "ArxivCandidate": {
         "properties": {
           "arxiv_id": {
@@ -2424,6 +2787,99 @@
         "title": "DependencyVersion",
         "description": "An installed dependency and its version."
       },
+      "ElementSet": {
+        "properties": {
+          "norad_id": {
+            "type": "integer",
+            "title": "Norad Id"
+          },
+          "object_name": {
+            "type": "string",
+            "title": "Object Name"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "epoch": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Epoch"
+          },
+          "perigee_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Perigee Km"
+          },
+          "apogee_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apogee Km"
+          },
+          "inclination_deg": {
+            "type": "number",
+            "title": "Inclination Deg"
+          },
+          "period_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Min"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "norad_id",
+          "object_name",
+          "object_id",
+          "regime",
+          "epoch",
+          "perigee_km",
+          "apogee_km",
+          "inclination_deg",
+          "period_min",
+          "snapshot"
+        ],
+        "title": "ElementSet"
+      },
       "ErrorOut": {
         "properties": {
           "code": {
@@ -2620,6 +3076,35 @@
           "total"
         ],
         "title": "FetchesResponse"
+      },
+      "GroundPoint": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "lat_deg": {
+            "type": "number",
+            "title": "Lat Deg"
+          },
+          "lon_deg": {
+            "type": "number",
+            "title": "Lon Deg"
+          },
+          "height_km": {
+            "type": "number",
+            "title": "Height Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "lat_deg",
+          "lon_deg",
+          "height_km"
+        ],
+        "title": "GroundPoint"
       },
       "GroupStatus": {
         "properties": {
@@ -3912,6 +4397,157 @@
         "title": "PaperUpdate",
         "description": "Only the fields present are changed; ``year: null`` clears the year."
       },
+      "PassOut": {
+        "properties": {
+          "rise": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise",
+            "description": "Null: already above the threshold at the start."
+          },
+          "rise_azimuth_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rise Azimuth Deg"
+          },
+          "culmination": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Culmination"
+          },
+          "max_elevation_deg": {
+            "type": "number",
+            "title": "Max Elevation Deg"
+          },
+          "culmination_azimuth_deg": {
+            "type": "number",
+            "title": "Culmination Azimuth Deg"
+          },
+          "range_at_culmination_km": {
+            "type": "number",
+            "title": "Range At Culmination Km"
+          },
+          "set": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set",
+            "description": "Null: still above the threshold at the end."
+          },
+          "set_azimuth_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Azimuth Deg"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "age_days": {
+            "type": "number",
+            "title": "Age Days",
+            "description": "Element set age at the culmination."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rise",
+          "rise_azimuth_deg",
+          "culmination",
+          "max_elevation_deg",
+          "culmination_azimuth_deg",
+          "range_at_culmination_km",
+          "set",
+          "set_azimuth_deg",
+          "duration_s",
+          "age_days"
+        ],
+        "title": "PassOut"
+      },
+      "PassesResponse": {
+        "properties": {
+          "element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "station": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "days": {
+            "type": "number",
+            "title": "Days"
+          },
+          "min_elevation_deg": {
+            "type": "number",
+            "title": "Min Elevation Deg"
+          },
+          "passes": {
+            "items": {
+              "$ref": "#/components/schemas/PassOut"
+            },
+            "type": "array",
+            "title": "Passes"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_set",
+          "station",
+          "start",
+          "days",
+          "min_elevation_deg",
+          "passes",
+          "notes",
+          "model"
+        ],
+        "title": "PassesResponse"
+      },
       "PlaneChangeRequest": {
         "properties": {
           "initial": {
@@ -4598,6 +5234,74 @@
         ],
         "title": "SourcesResponse"
       },
+      "StateResponse": {
+        "properties": {
+          "element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "age_days": {
+            "type": "number",
+            "title": "Age Days",
+            "description": "Days from the element set's epoch to this time."
+          },
+          "teme": {
+            "$ref": "#/components/schemas/Vector"
+          },
+          "gcrs": {
+            "$ref": "#/components/schemas/Vector"
+          },
+          "ground": {
+            "$ref": "#/components/schemas/GroundPoint"
+          },
+          "speed_km_s": {
+            "type": "number",
+            "title": "Speed Km S"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_set",
+          "at",
+          "age_days",
+          "teme",
+          "gcrs",
+          "ground",
+          "speed_km_s",
+          "model"
+        ],
+        "title": "StateResponse"
+      },
+      "Station": {
+        "properties": {
+          "lat_deg": {
+            "type": "number",
+            "title": "Lat Deg"
+          },
+          "lon_deg": {
+            "type": "number",
+            "title": "Lon Deg"
+          },
+          "height_m": {
+            "type": "number",
+            "title": "Height M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat_deg",
+          "lon_deg",
+          "height_m"
+        ],
+        "title": "Station"
+      },
       "StorageStatus": {
         "properties": {
           "ok": {
@@ -4758,6 +5462,41 @@
           "count"
         ],
         "title": "TagCount"
+      },
+      "TrackResponse": {
+        "properties": {
+          "element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "step_s": {
+            "type": "number",
+            "title": "Step S"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/GroundPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_set",
+          "start",
+          "step_s",
+          "points",
+          "model"
+        ],
+        "title": "TrackResponse"
       },
       "TrackingUpdate": {
         "properties": {
@@ -4976,6 +5715,34 @@
           "explanation"
         ],
         "title": "ValidityLimit"
+      },
+      "Vector": {
+        "properties": {
+          "r_km": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "R Km"
+          },
+          "v_km_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "V Km S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "r_km",
+          "v_km_s"
+        ],
+        "title": "Vector"
       }
     }
   }

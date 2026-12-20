@@ -1,0 +1,196 @@
+/* The satellite page: position, ground track, passes. */
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.back {
+  font-size: var(--text-sm);
+  color: var(--color-accent);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.facts dt {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.note {
+  max-width: 80ch;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* The map. The image is a backdrop: dimmed and partly desaturated so the
+   track, in series 1, stays the loudest thing on it. */
+.basemap {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+
+.graticule {
+  stroke: var(--color-gridline);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+
+.casing {
+  fill: none;
+  stroke: var(--color-canvas);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.track {
+  fill: none;
+  stroke: var(--color-series1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.past {
+  opacity: 0.45;
+}
+
+.now {
+  fill: var(--color-series1);
+  stroke: var(--color-canvas);
+  stroke-width: 2;
+}
+
+.station {
+  fill: var(--color-series-neutral);
+  stroke: var(--color-canvas);
+  stroke-width: 2;
+}
+
+.hoverRing {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 2;
+}
+
+.mapLabel {
+  fill: var(--color-text-primary);
+  font-size: var(--text-xs);
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 3;
+}
+
+.keyTrack,
+.keyPast {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--color-series1);
+}
+
+.keyPast {
+  opacity: 0.45;
+}
+
+.keyNow,
+.keyStation {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-series1);
+}
+
+.keyStation {
+  background: var(--color-series-neutral);
+}
+
+/* Passes */
+
+.stationForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.stationForm label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.stationForm input {
+  width: 9ch;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.primary {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.table td {
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.table td[data-stale] {
+  color: var(--color-status-warning);
+}

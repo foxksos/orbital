@@ -5,13 +5,22 @@ test("the Data page lists each source with its published rules", async ({ page }
   await page.goto("/data");
   await expect(page.getByRole("heading", { name: "Data", level: 1 })).toBeVisible();
   const cards = page.getByTestId("source-card");
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(4);
   const celestrak = page.getByRole("region", { name: "CelesTrak" });
   await expect(celestrak).toContainText("A URL fetched less than 2 h ago is served from the local copy.");
   await expect(celestrak).toContainText("HTTP 301, 403, 404 is not retried for 2 h.");
   await expect(page.getByRole("region", { name: "arXiv" })).toContainText("At most one request every 3 s.");
   // Either the log of earlier downloads or the empty state; never an error.
   await expect(page.getByTestId("download-log").or(page.getByTestId("empty-log"))).toBeVisible();
+});
+
+test("a satellite page explains what it needs before it can predict", async ({ page }) => {
+  await page.goto("/satellites/25544");
+  await expect(page.getByRole("alert").filter({ hasText: "no element set" })).toContainText(
+    "There is no element set for 25544 in the catalog",
+  );
+  await page.getByRole("link", { name: "← Data" }).click();
+  await expect(page.getByRole("heading", { name: "Data", level: 1 })).toBeVisible();
 });
 
 test("the satellite catalog offers CelesTrak's groups and explains what a download is", async ({ page }) => {

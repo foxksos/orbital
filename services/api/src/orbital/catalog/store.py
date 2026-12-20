@@ -232,6 +232,26 @@ class Catalog:
         ).fetchall()
         return [GpRecord(**{f: row[f] for f in _RECORD_FIELDS}) for row in rows], int(total)
 
+    def element_set(
+        self, norad_id: int, snapshot_id: int | None = None
+    ) -> tuple[GpRecord, Snapshot] | None:
+        """A satellite's element set: from the given snapshot, else the newest one holding it."""
+        where = "e.norad_id = ?" + (" AND e.snapshot_id = ?" if snapshot_id is not None else "")
+        params: tuple[int, ...] = (
+            (norad_id, snapshot_id) if snapshot_id is not None else (norad_id,)
+        )
+        row = self.conn.execute(
+            f"SELECT e.snapshot_id AS sid, {', '.join('e.' + f for f in _RECORD_FIELDS)} "
+            "FROM gp_elements e JOIN gp_snapshots s ON s.id = e.snapshot_id "
+            f"WHERE {where} ORDER BY s.downloaded_at DESC, s.id DESC LIMIT 1",
+            params,
+        ).fetchone()
+        if row is None:
+            return None
+        snapshot = self.snapshot(int(row["sid"]))
+        assert snapshot is not None
+        return GpRecord(**{f: row[f] for f in _RECORD_FIELDS}), snapshot
+
     def regime_counts(self, snapshot_id: int) -> dict[str, int]:
         rows = self.conn.execute(
             "SELECT coalesce(regime, 'Unknown') AS kind, count(*) AS n FROM gp_elements "

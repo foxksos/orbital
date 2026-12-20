@@ -176,6 +176,11 @@ MIGRATIONS: Final[tuple[str, ...]] = (
         since REAL NOT NULL
     );
     """,
+    # 5: finding a satellite's element sets by catalog number, across snapshots
+    # (orbital analysis, R3).
+    """
+    CREATE INDEX gp_elements_by_norad ON gp_elements (norad_id);
+    """,
 )
 
 

@@ -18,6 +18,8 @@ dependencies = [
     "pypdf>=6",
     # SGP4 (Vallado's reference implementation): GP elements, R2 and R3.
     "sgp4==2.27",
+    # Time scales, frames and Earth orientation (R3).
+    "astropy==8.0.3",
 ]
 
 [project.scripts]
@@ -54,7 +56,7 @@ packages = ["orbital"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["aerospace_mcp", "aerospace_mcp.*", "sgp4", "sgp4.*"]
+module = ["aerospace_mcp", "aerospace_mcp.*", "sgp4", "sgp4.*", "astropy", "astropy.*", "astropy_iers_data"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
