@@ -1,0 +1,43 @@
+{
+  "cases": 44,
+  "passed": 0,
+  "rates": {
+    "completed": 0.0,
+    "numbers_trace": 1.0,
+    "tool_choice": 0.0,
+    "assumptions": 0.0,
+    "limitations": 0.0,
+    "scenes": 0.0,
+    "must_mention": 0.0
+  },
+  "thresholds": {
+    "numbers_trace": 1.0,
+    "tool_choice": 0.9,
+    "assumptions": 0.9,
+    "limitations": 0.9,
+    "scenes": 0.9,
+    "completed": 0.95
+  },
+  "meets_thresholds": false,
+  "below_threshold": {
+    "completed": 0.0,
+    "tool_choice": 0.0,
+    "assumptions": 0.0,
+    "limitations": 0.0,
+    "scenes": 0.0
+  },
+  "numbers_checked": 0,
+  "numbers_untraced": 0,
+  "latency_s": {
+    "first_event_median": 0.006954828500056465,
+    "first_text_median": null,
+    "first_text_p90": null
+  },
+  "estimated_cost_usd": 0.0,
+  "skipped": {},
+  "timed_out": [],
+  "budget": {
+    "max_cost_usd": 5.0,
+    "estimated_spend_usd": 0.0
+  }
+}
