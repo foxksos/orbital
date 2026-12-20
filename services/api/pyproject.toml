@@ -13,11 +13,15 @@ dependencies = [
     "fastapi>=0.120",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.9",
+    # Downloads from public sources (orbital.ingest).
+    "httpx>=0.27",
 ]
+
+[project.scripts]
+orbital = "orbital.cli:main"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.27",
     "hypothesis>=6.177",
     "mypy>=1.13",
     "pytest>=8.3",

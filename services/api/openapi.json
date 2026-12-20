@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ORBITAL API",
-    "description": "Orbital-mechanics calculations for the ORBITAL mission design environment.\n\n**Educational use only.** Results come from idealized models (see the model card); they are not mission-planning, navigation or operations data.",
+    "description": "ORBITAL, an aerospace research and analysis platform: orbital-mechanics calculations and public-data ingestion.\n\n**Educational use only.** Results come from idealized models (see the model card); they are not mission-planning, navigation or operations data.",
     "version": "0.1.0"
   },
   "paths": {
@@ -12,7 +12,7 @@
           "system"
         ],
         "summary": "Service health",
-        "description": "Report the API version, dependency versions and whether the core works.",
+        "description": "Report the API version, dependency versions, the core and local storage.",
         "operationId": "getHealth",
         "responses": {
           "200": {
@@ -26,7 +26,7 @@
             }
           },
           "503": {
-            "description": "The service runs but its computational core is unusable.",
+            "description": "The service runs but its core or its storage is unusable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -294,6 +294,90 @@
           },
           "422": {
             "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
+    "/v1/sources": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Public data sources, their rules and their state",
+        "operationId": "listSources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/fetches": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "The download log",
+        "operationId": "listFetches",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this source.",
+              "title": "Source"
+            },
+            "description": "Only this source."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -829,6 +913,149 @@
         ],
         "title": "FeatureModel"
       },
+      "Fetch": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "downloaded",
+              "not_modified",
+              "cached",
+              "refused",
+              "http_error",
+              "network_error"
+            ],
+            "title": "Outcome"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "url",
+          "requested_at",
+          "outcome",
+          "http_status",
+          "bytes",
+          "sha256",
+          "content_type",
+          "license",
+          "detail"
+        ],
+        "title": "Fetch"
+      },
+      "FetchesResponse": {
+        "properties": {
+          "fetches": {
+            "items": {
+              "$ref": "#/components/schemas/Fetch"
+            },
+            "type": "array",
+            "title": "Fetches",
+            "description": "Newest first."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Entries matching the filter."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fetches",
+          "total"
+        ],
+        "title": "FetchesResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -838,7 +1065,7 @@
               "degraded"
             ],
             "title": "Status",
-            "description": "`degraded` when the computational core is unusable."
+            "description": "`degraded` when the computational core or local storage is unusable."
           },
           "service": {
             "type": "string",
@@ -862,6 +1089,9 @@
             },
             "type": "array",
             "title": "Dependencies"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageStatus"
           }
         },
         "type": "object",
@@ -869,7 +1099,8 @@
           "status",
           "version",
           "native_core",
-          "dependencies"
+          "dependencies",
+          "storage"
         ],
         "title": "HealthResponse",
         "description": "Health of the ORBITAL API."
@@ -1485,6 +1716,218 @@
         ],
         "title": "ReferenceOrbits"
       },
+      "Source": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "provides": {
+            "type": "string",
+            "title": "Provides"
+          },
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hosts"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/SourceRules"
+          },
+          "license": {
+            "type": "string",
+            "title": "License"
+          },
+          "citation": {
+            "type": "string",
+            "title": "Citation"
+          },
+          "rules_url": {
+            "type": "string",
+            "title": "Rules Url"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "provides",
+          "hosts",
+          "rules",
+          "license",
+          "citation",
+          "rules_url",
+          "notes",
+          "state"
+        ],
+        "title": "Source"
+      },
+      "SourceRules": {
+        "properties": {
+          "min_interval_s": {
+            "type": "number",
+            "title": "Min Interval S",
+            "description": "Least time between two requests to the source."
+          },
+          "fresh_for_s": {
+            "type": "number",
+            "title": "Fresh For S",
+            "description": "A URL fetched more recently is served locally."
+          },
+          "stop_statuses": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Stop Statuses",
+            "description": "HTTP statuses the source says not to retry."
+          },
+          "stop_for_s": {
+            "type": "number",
+            "title": "Stop For S"
+          },
+          "server_error_pause_s": {
+            "type": "number",
+            "title": "Server Error Pause S",
+            "description": "Pause after an HTTP 5xx."
+          },
+          "max_errors": {
+            "type": "integer",
+            "title": "Max Errors"
+          },
+          "error_window_s": {
+            "type": "number",
+            "title": "Error Window S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_interval_s",
+          "fresh_for_s",
+          "stop_statuses",
+          "stop_for_s",
+          "server_error_pause_s",
+          "max_errors",
+          "error_window_s"
+        ],
+        "title": "SourceRules"
+      },
+      "SourceStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "paused"
+            ],
+            "title": "Status"
+          },
+          "last_request_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Request At"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "recent_errors": {
+            "type": "integer",
+            "title": "Recent Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "last_request_at",
+          "paused_until",
+          "paused_reason",
+          "recent_errors"
+        ],
+        "title": "SourceStatus"
+      },
+      "SourcesResponse": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "title": "SourcesResponse"
+      },
+      "StorageStatus": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version",
+            "description": "Applied migrations, or null if unavailable."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "schema_version"
+        ],
+        "title": "StorageStatus",
+        "description": "The local database (papers, datasets and the download log)."
+      },
       "StrategyOutcome": {
         "properties": {
           "key": {
@@ -1731,6 +2174,46 @@
           "transfer_arcs"
         ],
         "title": "TransferTrajectory"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       },
       "ValidityLimit": {
         "properties": {

@@ -14,11 +14,14 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 FROM python:3.12-slim AS runtime
-RUN useradd --create-home --uid 10001 orbital
+RUN useradd --create-home --uid 10001 orbital \
+    && mkdir /data && chown orbital:orbital /data
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    ORBITAL_DATA_DIR=/data
+VOLUME /data
 USER orbital
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

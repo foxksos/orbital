@@ -1,11 +1,14 @@
 # ORBITAL
 
-An interactive, educational space-mission design environment. It combines
-orbital mechanics, scientific computing, 3D visualization and an AI
-aerospace engineering assistant.
+An aerospace research and analysis platform. It brings together a library
+of scientific papers, public aerospace data downloaded within each source's
+rules, validated orbital-mechanics calculations, 3D visualization, and
+generated reports. It runs locally, on public data and local computation,
+with no paid AI service.
 
 
-**Status:** milestones M0–M3 are done (the MVP without the AI assistant).
+**Status:** the orbital-mechanics workbench (M0–M3) and the research
+foundations (R0) are done; the paper library (R1) is next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
@@ -14,14 +17,20 @@ aerospace engineering assistant.
 - `/`, illustrative orbits (ISS-like, GEO, Molniya, a GPS-like
   constellation) around an Earth rotating at sidereal rate.
 - `/model`, the model card: constants, assumptions and validity limits.
+- `/data`, the public sources ORBITAL downloads from (arXiv, CelesTrak,
+  NASA NTRS), each source's rules, and the log of every download with its
+  time, license and checksum.
+- `/library`, the paper library: empty until R1 brings imports and search.
 
-The AI assistant comes next (M4). See [docs/ROADMAP.md](docs/ROADMAP.md).
+The M4 AI assistant was archived when the direction changed
+([ADR 0006](docs/adr/0006-research-platform-without-llm.md)). See
+[docs/ROADMAP.md](docs/ROADMAP.md) for milestones R1–R5.
 
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): analysis of the reference
-  project (`cheesejaguar/aerospace-mcp`), the system architecture, MCP and
-  Claude integration, and the UI direction.
+  project (`cheesejaguar/aerospace-mcp`), the system architecture, storage
+  and ingestion, and the UI direction.
 - [docs/SCIENCE.md](docs/SCIENCE.md): the physical model, its assumptions
   and limits, the validity guards, and verified reference values.
 - [docs/ROADMAP.md](docs/ROADMAP.md): milestones, dependencies, the
@@ -32,7 +41,7 @@ The AI assistant comes next (M4). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ```
 apps/web/          Next.js 16 + TypeScript: the UI and the /api proxy to FastAPI
-services/api/      FastAPI (Python 3.12, uv): the API, later the MCP servers and assistant
+services/api/      FastAPI (Python 3.12, uv): the API, local storage, ingestion, the `orbital` command
 packages/golden/   golden test vectors shared by the Python and TypeScript tests
 docs/              architecture, model card, roadmap, decision records
 ```
@@ -75,6 +84,30 @@ docs are at http://127.0.0.1:8000/docs.
 The web app reaches the API through its `/api` route
 ([ADR 0003](docs/adr/0003-same-origin-api-proxy.md)). Set `ORBITAL_API_URL`
 if the API runs somewhere other than `http://127.0.0.1:8000`.
+
+### Local data and downloads
+
+ORBITAL keeps its database and downloaded files in one data directory:
+`services/api/data` when the API runs with `pnpm dev:api` (gitignored), or
+wherever `ORBITAL_DATA_DIR` points. The containerized stack keeps it in a
+named volume. Downloads from public sources happen only through the
+`orbital` command, within each source's published rules (see `/data`):
+
+```bash
+cd services/api && uv run orbital ingest sources
+```
+
+```bash
+uv run orbital ingest fetch celestrak "https://celestrak.org/NORAD/elements/gp.php?GROUP=STATIONS&FORMAT=csv"
+```
+
+```bash
+uv run orbital ingest log
+```
+
+A second fetch of the same URL within CelesTrak's 2-hour update cycle is
+served from the local copy, without a request. `uv run orbital db status`
+shows where the data lives.
 
 ### The containerized stack
 

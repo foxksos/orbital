@@ -34,8 +34,16 @@ function Rows({ state }: { state: Extract<HealthState, { health: Health }> }) {
         </dd>
       </div>
       <div className={styles.row}>
-        <dt>MCP runtime</dt>
-        <dd>fastmcp {dependencyVersion(health, "fastmcp")}</dd>
+        <dt>Local storage</dt>
+        <dd>
+          SQLite
+          <span className={styles.detail} data-testid="storage-status">
+            <StatusGlyph kind={health.storage.ok ? "online" : "offline"} size={8} />
+            {health.storage.ok
+              ? `ready, schema version ${health.storage.schema_version}`
+              : "unavailable: check ORBITAL_DATA_DIR"}
+          </span>
+        </dd>
       </div>
     </>
   );

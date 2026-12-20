@@ -15,6 +15,7 @@ const HEALTHY: Health = {
     { name: "aerospace-mcp", version: "0.2.0" },
     { name: "fastmcp", version: "4.2.10" },
   ],
+  storage: { ok: true, schema_version: 1 },
 };
 
 function renderWithQuery(ui: ReactNode) {
@@ -38,7 +39,7 @@ describe("SystemsCheck", () => {
     expect(screen.getByTestId("api-link-status")).toHaveTextContent(/online/i);
     expect(screen.getByText(/aerospace-mcp 0\.2\.0/)).toBeInTheDocument();
     expect(screen.getByText(/native core operational/)).toBeInTheDocument();
-    expect(screen.getByText(/fastmcp 4\.2\.10/)).toBeInTheDocument();
+    expect(screen.getByTestId("storage-status")).toHaveTextContent("ready, schema version 1");
     const request = fetchMock.mock.calls[0]?.[0];
     expect(new URL(request!.url).pathname).toBe("/api/health");
   });

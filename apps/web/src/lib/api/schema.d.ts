@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Service health
-         * @description Report the API version, dependency versions and whether the core works.
+         * @description Report the API version, dependency versions, the core and local storage.
          */
         get: operations["getHealth"];
         put?: never;
@@ -157,6 +157,40 @@ export interface paths {
         put?: never;
         /** Several strategies for the same pair of orbits */
         post: operations["compareTransfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public data sources, their rules and their state */
+        get: operations["listSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/fetches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The download log */
+        get: operations["listFetches"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -382,6 +416,55 @@ export interface components {
             /** Not Modeled */
             not_modeled: string[];
         };
+        /** Fetch */
+        Fetch: {
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "downloaded" | "not_modified" | "cached" | "refused" | "http_error" | "network_error";
+            /** Http Status */
+            http_status: number | null;
+            /** Bytes */
+            bytes: number | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Content Type */
+            content_type: string | null;
+            /** License */
+            license: string;
+            /** Detail */
+            detail: string | null;
+        };
+        /** FetchesResponse */
+        FetchesResponse: {
+            /**
+             * Fetches
+             * @description Newest first.
+             */
+            fetches: components["schemas"]["Fetch"][];
+            /**
+             * Total
+             * @description Entries matching the filter.
+             */
+            total: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /**
          * HealthResponse
          * @description Health of the ORBITAL API.
@@ -389,7 +472,7 @@ export interface components {
         HealthResponse: {
             /**
              * Status
-             * @description `degraded` when the computational core is unusable.
+             * @description `degraded` when the computational core or local storage is unusable.
              * @enum {string}
              */
             status: "ok" | "degraded";
@@ -411,6 +494,7 @@ export interface components {
             native_core: boolean;
             /** Dependencies */
             dependencies: components["schemas"]["DependencyVersion"][];
+            storage: components["schemas"]["StorageStatus"];
         };
         /**
          * HohmannRequest
@@ -686,6 +770,90 @@ export interface components {
             initial_orbit: components["schemas"]["PolylineOut"];
             target_orbit: components["schemas"]["PolylineOut"];
         };
+        /** Source */
+        Source: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Provides */
+            provides: string;
+            /** Hosts */
+            hosts: string[];
+            rules: components["schemas"]["SourceRules"];
+            /** License */
+            license: string;
+            /** Citation */
+            citation: string;
+            /** Rules Url */
+            rules_url: string;
+            /** Notes */
+            notes: string;
+            state: components["schemas"]["SourceStatus"];
+        };
+        /** SourceRules */
+        SourceRules: {
+            /**
+             * Min Interval S
+             * @description Least time between two requests to the source.
+             */
+            min_interval_s: number;
+            /**
+             * Fresh For S
+             * @description A URL fetched more recently is served locally.
+             */
+            fresh_for_s: number;
+            /**
+             * Stop Statuses
+             * @description HTTP statuses the source says not to retry.
+             */
+            stop_statuses: number[];
+            /** Stop For S */
+            stop_for_s: number;
+            /**
+             * Server Error Pause S
+             * @description Pause after an HTTP 5xx.
+             */
+            server_error_pause_s: number;
+            /** Max Errors */
+            max_errors: number;
+            /** Error Window S */
+            error_window_s: number;
+        };
+        /** SourceStatus */
+        SourceStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "paused";
+            /** Last Request At */
+            last_request_at: string | null;
+            /** Paused Until */
+            paused_until: string | null;
+            /** Paused Reason */
+            paused_reason: string | null;
+            /** Recent Errors */
+            recent_errors: number;
+        };
+        /** SourcesResponse */
+        SourcesResponse: {
+            /** Sources */
+            sources: components["schemas"]["Source"][];
+        };
+        /**
+         * StorageStatus
+         * @description The local database (papers, datasets and the download log).
+         */
+        StorageStatus: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Schema Version
+             * @description Applied migrations, or null if unavailable.
+             */
+            schema_version: number | null;
+        };
         /** StrategyOutcome */
         StrategyOutcome: {
             /** Key */
@@ -766,6 +934,19 @@ export interface components {
             /** Transfer Arcs */
             transfer_arcs: components["schemas"]["PolylineOut"][];
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
         /** ValidityLimit */
         ValidityLimit: {
             /** Code */
@@ -807,7 +988,7 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description The service runs but its computational core is unusable. */
+            /** @description The service runs but its core or its storage is unusable. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1052,6 +1233,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesResponse"];
+                };
+            };
+        };
+    };
+    listFetches: {
+        parameters: {
+            query?: {
+                /** @description Only this source. */
+                source?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

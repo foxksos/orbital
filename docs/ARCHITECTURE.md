@@ -1,14 +1,18 @@
-# ORBITAL: Architecture Proposal
+# ORBITAL: Architecture
 
-Status: **proposal, not built yet.** Companion documents:
+Status: **M0–M3 and R0 built**; R1–R5 planned. Companion documents:
 [ROADMAP.md](ROADMAP.md) (milestones, dependencies, MVP) and
 [SCIENCE.md](SCIENCE.md) (physical model, assumptions, validation).
 
-ORBITAL is an educational environment for designing space missions. It
-combines a 3D view of Earth and its orbits, orbital-transfer calculations,
-comparisons between maneuver strategies, and a Claude assistant. The
-assistant computes through the same validated tools the UI uses, and it
-reaches them over MCP.
+ORBITAL is an aerospace research and analysis platform. It combines a
+library of scientific papers, public aerospace data downloaded within each
+source's rules, validated orbital calculations, a 3D view of Earth and its
+orbits, and generated reports. Everything runs locally, on public data and
+local computation, with no paid AI service
+([ADR 0006](adr/0006-research-platform-without-llm.md)).
+
+Sections 1–3 began as the M0 proposal; §4–§5 describe the research
+foundations (R0) and the archived assistant (M4).
 
 ---
 
@@ -113,27 +117,28 @@ planetary elements, valid 1800–2050), `transform_frames`,
 
 **Conclusion:** use aerospace-mcp as a **pinned computational dependency
 and MCP server**, behind an ORBITAL adapter. Do not fork it, and do not
-expose its full tool surface.
+expose its full tool surface. (Since [ADR 0006](adr/0006-research-platform-without-llm.md),
+ORBITAL uses it only as a computational dependency, calling its Python
+integrations directly.)
 
 ---
 
 ## 2. Design principles
 
 1. **One source of numerical truth.** Every number shown as a result comes
-   from the Python backend, whether the UI or the assistant asked for it.
+   from the Python backend, in the UI, the CLI or a report.
    The browser does math only to animate (Kepler propagation), and that
    code is held to the same golden test values.
 2. **Every result carries its assumptions.** API responses include a
    `model` block (dynamics, frame, constants, validity warnings). The UI
    shows it as a badge on each result card (SCIENCE.md §2).
-3. **The assistant never does arithmetic in prose.** Each number in its
-   answers must trace to a tool call, and the UI shows those calls as a
-   calculation trace.
+3. **Everything traces to its source.** Each result traces to code, each
+   dataset to a logged download (source, time, license, checksum), and each
+   cited fact to a paper in the library.
 4. **Honest precision.** Show Δv to 0.1 m/s and times to the second, with
    units, never `2425.729908946305`.
 5. **Small, typed contracts.** The backend's OpenAPI schema generates the
-   TypeScript types, and MCP tool schemas come from the same Pydantic
-   models.
+   TypeScript types.
 
 ---
 
@@ -146,31 +151,27 @@ graph LR
     V3D[3D viewport<br/>React Three Fiber]
     CH[Charts<br/>time series, Δv budgets]
     KEP[Kepler animator<br/>TS, visual only]
-    CHAT[Assistant panel<br/>streamed text + tool trace]
+    RES[Library and Data pages]
   end
 
   subgraph API["Backend: FastAPI (Python 3.12)"]
-    REST[REST API<br/>/orbits /maneuvers /compare]
-    CORE[orbital_core<br/>validation, assumptions,<br/>bi-elliptic, plane change, compare]
-    ASSIST[assistant<br/>Claude loop + SSE]
-    BRIDGE[MCP bridge<br/>allowlist, error normalization]
-    OMCP[orbital-mcp server<br/>FastMCP: ORBITAL tools]
-    AMCP[aerospace-mcp server<br/>pinned, in-process]
+    REST[REST API<br/>/orbits /maneuvers /sources /fetches]
+    CORE[orbital.core<br/>validation, assumptions,<br/>bi-elliptic, plane change, compare]
     LIB[(aerospace_mcp.integrations<br/>Rust core)]
+    INGEST[orbital.ingest<br/>source rules, download log]
+    DB[(SQLite + files<br/>ORBITAL_DATA_DIR)]
   end
 
-  CLAUDE[(Claude API)]
+  CLI[orbital command<br/>db, ingest]
+  SRC[(Public sources<br/>arXiv, CelesTrak, NTRS)]
 
   UI -->|typed fetch| REST
-  CHAT -->|POST + SSE| ASSIST
+  RES -->|typed fetch| REST
   REST --> CORE --> LIB
-  ASSIST <-->|messages, tool_use| CLAUDE
-  ASSIST --> BRIDGE
-  BRIDGE -->|MCP, in-memory transport| OMCP
-  BRIDGE -->|MCP, in-memory transport| AMCP
-  OMCP --> CORE
-  AMCP --> LIB
-  ASSIST -.->|scene directives| V3D
+  REST -->|read| DB
+  CLI --> INGEST
+  INGEST -->|HTTPS, within each source's rules| SRC
+  INGEST --> DB
   KEP --> V3D
   REST --> CH
 ```
@@ -236,14 +237,14 @@ services/api/
       model_card.py  # assumptions and limits (single source for /v1/model-card)
       models.py      # Pydantic I/O with units and bounds
       service.py     # request -> response: guards, physics, trajectories, comparison
-    api/         # FastAPI routers (thin)
-    mcp_server/  # orbital-mcp: FastMCP tools built on core
-    assistant/   # Claude loop, MCP bridge, SSE, prompts
+    api/         # FastAPI routers (thin): v1 physics, sources and download log, health
+    storage/     # the SQLite database, data directory, migrations
+    ingest/      # source rules (sources.py) and the download layer (downloader.py)
+    cli.py       # the `orbital` command
   tests/
 ```
 
-Planned endpoints for the MVP (all SI internally; the UI converts for
-display):
+Endpoints (all SI internally; the UI converts for display):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -254,7 +255,9 @@ display):
 | POST | `/v1/maneuvers/bi-elliptic/sweep` | Δv and flight time across r_b, from the larger radius to Earth's SOI (data for the trade chart) |
 | POST | `/v1/maneuvers/plane-change` | Pure or combined with a transfer burn |
 | POST | `/v1/maneuvers/compare` | Several strategies → table + trajectories + Δv/TOF trade data |
-| GET | `/v1/model-card` | Constants, assumptions and validity limits (feeds the UI and the assistant) |
+| GET | `/v1/model-card` | Constants, assumptions and validity limits |
+| GET | `/v1/sources` | Public data sources, their rules and current state (R0) |
+| GET | `/v1/fetches` | The download log, newest first (R0) |
 
 Every maneuver response has this shape:
 
@@ -284,90 +287,55 @@ own `error` while the others still return results.
 
 ---
 
-## 4. MCP integration
+## 4. Storage and ingestion (R0)
 
-ORBITAL runs **two MCP servers inside the backend process**. The assistant
-reaches them through an MCP client over FastMCP's in-memory transport. I
-verified that this works with the installed package (§1.3).
+Decided in [ADR 0007](adr/0007-local-storage-and-source-rules.md).
 
-| Server | Tools exposed to Claude (allowlist) |
-|---|---|
-| `aerospace-mcp` (pinned) | `hohmann_transfer`, `elements_to_state_vector`, `state_vector_to_elements`, `propagate_orbit_j2`, `calculate_ground_track`, `orbital_rendezvous_planning`, `lambert_problem_solver`, `convert_units`. Later milestones add `porkchop_plot_analysis` and `transform_frames`. |
-| `orbital-mcp` (ours) | `bi_elliptic_transfer`, `plane_change`, `compare_transfers`, `orbit_properties`, `get_model_card`, and **scene tools** such as `show_orbit` and `show_transfer`, which the frontend renders in the 3D view instead of computing anything. |
+**Storage.** Everything ORBITAL keeps lives in one data directory
+(`ORBITAL_DATA_DIR`, default `./data`, gitignored; a named volume in the
+containers). It holds a SQLite database, `orbital.db`, and the downloaded
+files under `raw/<source>/<sha256>.<ext>`, stored once per checksum and
+written atomically. Migrations are SQL scripts applied in order.
+`PRAGMA user_version` counts the applied ones, and each runs in its own
+transaction; applied migrations are never edited. SQLite was chosen for
+one file, no server, and FTS5 full-text search for the paper library
+(checked by a test).
 
-What the **MCP bridge** does:
-- It lists tools from both servers and keeps only the allowlist. It sorts
-  them deterministically, which keeps prompt caching stable, and converts
-  them to Claude tool definitions with `strict: true` schemas.
-- It parses each result. Non-JSON text, or text that matches
-  `"* error:"`, becomes a `tool_result` with `is_error: true`, which fixes
-  gap 2.
-- It enforces timeouts and argument bounds, the latter by re-validating
-  through `orbital.core.models`.
-- It emits a **trace event** (tool, arguments, result summary, duration)
-  on the SSE stream for every call, so the UI can show the work.
+**Ingestion.** `orbital.ingest.Downloader.fetch(source, url)` is the only
+path to a public source. Each source's published rules are encoded in a
+`SourcePolicy` (`orbital/ingest/sources.py`, with the rules page and the
+quoted rule beside each value). Before any request the downloader checks:
 
-**Why a local bridge and not Claude's hosted MCP connector?** The hosted
-connector (`mcp_servers` + `mcp_toolset`) needs the MCP server reachable at
-a public HTTPS URL, which rules out local development and exposes the
-calculation server. The bridge keeps both servers private, works offline
-in development, and gives us the allowlist and error fixes. If a public
-MCP endpoint is wanted later (say, for using ORBITAL tools from Claude
-Desktop), FastMCP can serve `orbital-mcp` over Streamable HTTP without any
-code changes.
+1. the URL is HTTPS on one of the source's hosts;
+2. a copy fetched within the freshness window is served locally (CelesTrak:
+   one download per 2-hour update; arXiv: the same query at most once a day);
+3. the URL is not waiting after a status the source says not to retry
+   (CelesTrak: 301, 403 and 404 are "stop and report");
+4. the source is not paused, either after a server error (CelesTrak: 15
+   minutes after a 500 or 503) or after too many errors (ORBITAL stops at 10,
+   well before CelesTrak's firewall at 50 in 2 hours);
+5. the source's minimum interval has passed (arXiv: 3 s, one connection).
+
+Redirects are reported, not followed. Requests identify the software and
+never the person running it, and ask for gzip. Every outcome is a row in the
+`fetches` table: source, URL, time, outcome, HTTP status, size, SHA-256,
+content type, license and detail. The rules are read back from that log,
+so they hold across restarts. Downloads happen only through the `orbital`
+command (or a schedule, from R2), never because a page opened. The API only
+reads.
 
 ---
 
-## 5. Claude integration
+## 5. The AI assistant (M4, archived)
 
-**Model:** `claude-opus-5-5`, with adaptive thinking (it cannot be
-disabled on this model) and streaming. Effort is set explicitly:
-`medium`, the model's default, for tutoring chat, and `high` for "design
-a mission" requests that take many steps.
-
-**Where the agent loop runs: decided, option (B)**
-([ADR 0001](adr/0001-agent-loop-in-backend.md)). The two options were:
-
-| | (A) Managed Agents | (B) Messages API, loop hosted in FastAPI |
-|---|---|---|
-| Who runs the loop | Anthropic runs the loop and a per-session container | Our backend (≈150 lines, or the SDK's tool runner) |
-| Our calculation tools | Custom tools: Anthropic sends an event, our backend runs the tool and posts the result | Normal client tools in the same process |
-| Status and cost | Beta. Bills session runtime on top of tokens. Keeps session history until deleted. | GA. Tokens only. We decide what is stored. |
-| What it adds | Hosted sandbox (bash/code), versioned agent configs, long sessions | Full control of streaming, trace events and the allowlist |
-
-Anthropic's general guidance makes Managed Agents the default for agents.
-**ORBITAL uses (B).** Every tool is a deterministic local
-function, so the hosted sandbox would go unused. History retention
-matters for an education app that students may use. The custom-tool
-event round-trip with reconnection is not simpler than a Messages loop.
-The assistant sits behind a small `AgentRuntime` interface, so switching
-to (A) later is contained.
-
-**Loop design (B):**
-- `POST /v1/assistant/messages` streams Server-Sent Events: `text`,
-  `tool_call`, `tool_result`, `scene`, `done` and `error`.
-- The system prompt is frozen and versioned. It contains the role, the
-  rule that "every number must come from a tool result; if no tool
-  covers it, say so", the model card text, and the expected style
-  (explain the physics, state assumptions, give units).
-- **Prompt caching**: render order is tools → system → messages. The tool
-  list is deterministic and the system prompt is frozen, so the prefix
-  stays cached. Per-turn state, such as "the user is viewing a 500 km
-  orbit at i = 28.5°", is appended after the cache breakpoint and never
-  edited into the system prompt. Verify with
-  `usage.cache_read_input_tokens`.
-- **Tool choice**: `auto`, steered by the prompt. Forced `tool_choice`
-  returns an error on this model.
-- **Refusals**: check `stop_reason` before reading content, and enable
-  server-side fallbacks (`fallbacks: "default"` with the
-  `server-side-fallback-2026-07-01` beta).
-- **Guardrails**: per-session rate and token budgets, a cap on loop
-  iterations, the API key kept on the server only, and no tool that
-  touches the filesystem or network.
-- **Evals** (Milestone 4 exit criterion): a set of 30–50 mission
-  questions. Grade (1) whether each number in an answer matches a tool
-  output, (2) whether the right tools were chosen, and (3) whether the
-  answer states the assumptions it relied on.
+M4 built a Claude assistant: an MCP bridge to aerospace-mcp and an
+`orbital-mcp` server, a streaming agent loop on the Messages API, a chat
+panel, and a 44-question eval set graded without a model. It was removed
+when ORBITAL became a research platform without an LLM layer
+([ADR 0006](adr/0006-research-platform-without-llm.md)). The decisions
+behind it are in [ADR 0001](adr/0001-agent-loop-in-backend.md) and
+[ADR 0005](adr/0005-assistant-loop-and-bridge.md), and the code is at
+commit `9f6347e`.
 
 ---
 
@@ -389,7 +357,7 @@ to (A) later is contained.
 │ Molniya SSO   │                                      │                   │
 ├───────────────┴──────────────────────────────────────┴───────────────────┤
 │ TIMELINE ──●──────────burn 1─────────────────burn 2──────────────▶       │
-│ altitude(t) · speed(t) · energy(t) charts                   │ ASSISTANT ▸ │
+│ altitude(t) · speed(t) · energy(t) charts                                │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -401,9 +369,9 @@ to (A) later is contained.
   precision rules from §2.
 - **The model badge (ⓘ)** sits on every result and opens its assumptions
   and warnings.
-- **Assistant panel**: dockable. Tool calls render as compact cards
-  ("hohmann_transfer · r₁ 6678 km → r₂ 42 164 km · 3892.6 m/s"), and
-  scene directives can be applied to the 3D view with one click.
+- **Research pages** (Library, Data): a readable column of cards and
+  tables. Every dataset shows where it came from, when and under what
+  license.
 - **Accessibility**: keyboard time controls, numbers that screen readers
   can reach (the 3D view is never the only place a value appears), and
   reduced-motion support.
@@ -415,9 +383,9 @@ to (A) later is contained.
 ```
 orbital/
   apps/web/               # Next.js app (pnpm)
-  services/api/           # FastAPI + orbital core + MCP + assistant (uv)
+  services/api/           # FastAPI + orbital core + storage + ingestion + `orbital` CLI (uv)
   packages/golden/        # golden test vectors (JSON), used by pytest AND vitest
-  docs/                   # this proposal, the model card, ADRs
+  docs/                   # architecture, model card, roadmap, ADRs
   docker-compose.yml      # the full stack in containers
   .github/workflows/      # lint, typecheck, pytest, vitest, Playwright smoke
 ```

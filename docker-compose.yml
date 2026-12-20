@@ -5,6 +5,11 @@ services:
   api:
     build:
       context: services/api
+    environment:
+      ORBITAL_DATA_DIR: /data
+    volumes:
+      # The database, downloads and papers survive rebuilds.
+      - orbital-data:/data
     ports:
       - "8000:8000"
 
@@ -19,3 +24,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+volumes:
+  orbital-data:

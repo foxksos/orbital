@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import styles from "./Shell.module.css";
 
 const LINKS = [
+  { href: "/library", label: "Library" },
+  { href: "/data", label: "Data" },
   { href: "/", label: "Orbits" },
   { href: "/transfer", label: "Transfers" },
   { href: "/model", label: "Model" },

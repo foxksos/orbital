@@ -6,38 +6,55 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import errors, health, v1
+from orbital.api import errors, health, sources, v1
 from orbital.dependencies import native_core_ok
+from orbital.storage import data_dir as configured_data_dir
+from orbital.storage import open_database
 
 logger = logging.getLogger(__name__)
 
 DESCRIPTION = (
-    "Orbital-mechanics calculations for the ORBITAL mission design environment.\n\n"
+    "ORBITAL, an aerospace research and analysis platform: orbital-mechanics calculations "
+    "and public-data ingestion.\n\n"
     "**Educational use only.** Results come from idealized models (see the model card); "
     "they are not mission-planning, navigation or operations data."
 )
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Load the native core at startup so the first request does not pay for it.
     logger.info("aerospace-mcp native core %s", "ready" if native_core_ok() else "UNAVAILABLE")
+    # Migrate the database once. If storage fails, calculations still work and
+    # /health reports the problem.
+    try:
+        open_database(app.state.data_dir).close()
+        app.state.storage_error = None
+        logger.info("storage ready in %s", app.state.data_dir)
+    except Exception as error:
+        app.state.storage_error = f"{type(error).__name__}: {error}"
+        logger.exception("storage unavailable in %s", app.state.data_dir)
     yield
 
 
-def create_app() -> FastAPI:
+def create_app(data_dir: Path | None = None) -> FastAPI:
+    """Build the app; ``data_dir`` defaults to ``ORBITAL_DATA_DIR`` (or ``./data``)."""
     app = FastAPI(
         title="ORBITAL API",
         version=__version__,
         description=DESCRIPTION,
         lifespan=lifespan,
     )
+    app.state.data_dir = data_dir or configured_data_dir()
+    app.state.storage_error = None
     app.include_router(health.router)
     app.include_router(v1.router)
+    app.include_router(sources.router)
     errors.install(app)
     return app
 

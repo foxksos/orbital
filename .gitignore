@@ -24,3 +24,7 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Local research data (database, downloads, papers): ORBITAL_DATA_DIR
+services/api/data/
+/data/

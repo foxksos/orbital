@@ -7,34 +7,37 @@ Sizes are relative (S < M < L), not calendar estimates.
 
 ---
 
+## Direction
+
+ORBITAL is an **aerospace research and analysis platform**. It is built on
+public datasets, downloaded papers and local computation, with no paid AI
+service ([ADR 0006](adr/0006-research-platform-without-llm.md)). Its
+features, in priority order:
+
+1. A scientific paper library: PDF extraction, metadata, search.
+2. An aerospace data explorer: public datasets, Python ingestion.
+3. Orbital analysis: NumPy, SciPy, Astropy.
+4. Research visualizations.
+5. Generated research reports (Markdown and CSV).
+
+The workbench built in M0–M3 (validated transfer calculations, the 3D
+views, the model card) is the foundation the research features build on.
+
 ## Recommended MVP
 
-> **An Earth-orbit transfer workbench, with an AI tutor that computes
-> through the same validated tools.**
+> **A local research workspace: your papers, current public orbital data,
+> and analysis of that data with its assumptions stated.**
 
-| In the MVP | Not in the MVP (later milestones) |
+The MVP is **R0–R3 plus a basic report** (part of R5). R4's charts grow
+alongside R2 and R3; R5 completes reports once their parts exist.
+
+| In the MVP | Later |
 |---|---|
-| Circular and elliptical Earth orbits from classical elements, plus presets (ISS, GPS, GEO, Molniya, sun-synchronous) | J2 propagation and ground tracks (M5) |
-| Interactive 3D Earth (rotation by GMST), orbit drawing, satellite animation with time controls | Lambert solver, porkchop plots, interplanetary view (M5) |
-| Hohmann, bi-elliptic and plane change (separate or combined), with Δv per burn, total Δv, transfer time and a burn timeline | Rendezvous and phasing (M5) |
-| Side-by-side comparison of strategies, with a Δv-vs-TOF trade chart | Propellant mass and the rocket equation (M5) |
-| Assumptions and warnings on every result (the model card) | TLE import with SGP4, live satellite catalog (M5+) |
-| Claude assistant: allowlisted MCP tools, streamed answers, visible tool trace, "show in 3D" | User accounts, saved missions in a database (M6). The MVP shares scenarios through URL state only. |
-| Runs locally with `docker compose up` | Public deployment, auth, billing protection (M6) |
-
-Why this cut:
-- It covers every core feature on your list, with sound physics that is
-  closed-form and verified, the cheapest kind to test thoroughly.
-- Everything in the MVP stays inside the two-body model, so the
-  limitations are easy to state honestly.
-- It goes end to end through every layer (UI → API → core → MCP →
-  Claude), so the risky integrations get proven early.
-- The aerospace-mcp features with the largest assumption sets (J2 ground
-  tracks, interplanetary) wait until the validation harness exists.
-
-There is an internal checkpoint, **MVP-α (M0–M3)**: the workbench without
-AI. It is demoable on its own and de-risks the physics and 3D before any
-spending on Claude tokens.
+| Paper library: local PDFs, arXiv and NASA technical reports, full-text search, BibTeX | OCR of scanned PDFs; citation graphs |
+| CelesTrak satellite data as dated snapshots, filterable, exportable to CSV | More datasets (JPL Horizons, space weather), scheduled ingestion |
+| SGP4 propagation, ground tracks, passes, population statistics, J2 and Lambert | Conjunction screening, decay trends (need historical data) |
+| Charts with table views; figures in reports | Interactive dashboards |
+| A Markdown + CSV report of an analysis, with sources and assumptions | Report templates, PDF export |
 
 ---
 
@@ -112,43 +115,97 @@ the default scenario at `/transfer` shows 5,406.2 m/s (separate),
 watched, its assumptions open from the ⓘ badge, and the scenario lives in
 the URL. The model card is browsable at `/model`.
 
-### M4: AI assistant (M–L)
-*Depends on M1 (tools) and M3 (scene directives to render).*
-- `orbital-mcp` server: our tools plus scene tools (`show_orbit`,
-  `show_transfer`).
-- The MCP bridge: in-process client to both servers, allowlist, error
-  normalization, trace events.
-- The Claude loop (Messages API, `claude-opus-5-5`, streaming, adaptive
-  thinking, prompt caching, server-side refusal fallbacks), SSE to the
-  browser.
-- The assistant panel: streamed markdown, tool-trace cards, "apply to
-  viewer".
-- Guardrails: an iteration cap, per-session token and rate budgets, the
-  key on the server only.
-- An eval set of 30–50 questions, checking that each number in an answer
-  traces to a tool output, that the right tools were chosen, and that
-  assumptions are stated.
+### M4: AI assistant: built, then archived
+A Claude assistant answering through ORBITAL's tools over MCP, with an eval
+set. It was tested offline but never run live, and was removed when the
+platform's direction changed ([ADR 0006](adr/0006-research-platform-without-llm.md)).
+The code is at commit `9f6347e`.
 
-**Exit (MVP):** the eval passes its agreed thresholds (for example, 100%
-of numbers trace to tool outputs and ≥ 90% of tool choices are correct);
-typical questions get their first token in under 3 s.
+### R0: Research foundations (M): done
+*Depends on M3.*
+- The AI layer removed (archived at `9f6347e`); docs and decisions updated.
+- Local storage: one SQLite database in the data directory
+  (`ORBITAL_DATA_DIR`), with ordered migrations; FTS5 full-text search is
+  checked to be available.
+- A download layer (`orbital.ingest`) that enforces each source's published
+  rules (arXiv, CelesTrak, NTRS): HTTPS on the source's hosts only, local
+  copies within the freshness window, no retry of statuses the source says
+  not to retry, pauses after server errors and after too many errors, and
+  pacing between requests. Every outcome goes into the download log with
+  source, time, status, size, SHA-256 and license. The rules are read from
+  the log, so they survive restarts.
+- The `orbital` command (`db status|migrate`, `ingest sources|fetch|log`).
+- `GET /v1/sources`, `GET /v1/fetches`; storage status in `/health`.
+- `/library` (empty state) and `/data` (sources, their rules, the download log).
 
-### M5: Advanced mechanics (L, can be split up)
-*Depends on M4 for assistant access; the UI parts depend only on M3.*
-- J2 propagation, RAAN/ω drift visualization, ground tracks on the globe.
-- Rendezvous and phasing.
-- Lambert solver, a porkchop plot, a heliocentric view (patched conic).
-- Rocket equation and propellant budgets (user-supplied Isp).
-- Optional: TLE import with SGP4. That needs a dedicated SGP4 library,
-  because TLEs are not compatible with RK4/J2 propagation.
+**Exit:** CI passes; the Library and Data pages work on an empty database.
+**Status:** met. A real CelesTrak request was downloaded once, served
+locally the second time, and logged with its checksum.
 
-### M6: Hardening and deployment (M)
-- Auth (needed before any public AI endpoint), abuse and cost controls,
-  observability (request tracing, token-usage dashboards).
-- An accessibility audit; performance budgets.
-- A deployment target (for example, web on Vercel and the API in a
-  container on Fly or Render, or one container for both).
-- Persistence for saved missions, if wanted.
+### R1: Paper library (M)
+*Depends on R0.*
+- Import local PDFs: text with pypdf (BSD license; PyMuPDF is AGPL and
+  stays out), metadata from the PDF and the file. PDFs without a text layer
+  are flagged for later OCR.
+- Search and import from arXiv (Atom API, within its rules) and NASA NTRS;
+  DOIs resolved where present.
+- Duplicate detection by DOI, arXiv id or file checksum.
+- Full-text search (SQLite FTS5, BM25 ranking) with filters (year, author,
+  source, tag); tags and notes; BibTeX export.
+- The licensing rules hold: arXiv PDFs stay local; NTRS copyright status
+  is stored per record.
+
+**Exit:** 50 papers imported from all three routes; phrase searches find
+the right papers; metadata matches the sources.
+
+### R2: Data explorer (M)
+*Depends on R0.*
+- CelesTrak groups (stations, active, GPS, …) as OMM CSV, ingested into
+  dated snapshots (TLE cannot represent catalog numbers above 99999).
+- A table explorer: filter by orbit regime, inclination, altitude and age
+  of the data; sort; CSV export that carries its provenance.
+- Scheduled ingestion that respects the 2-hour update cycle.
+
+**Exit:** the active-satellite catalog is browsable and exportable, and
+every row traces to a logged download.
+
+### R3: Orbital analysis (L, can be split up)
+*Depends on R2 for data; the analysis code depends only on M1.*
+- SGP4 propagation of GP data (the `sgp4` library), checked against its
+  official verification vectors.
+- Astropy for time scales and frames (TEME → GCRS/ITRS), with its Earth
+  orientation data cached for offline use.
+- Real satellites in the 3D view, labeled with their model (SGP4) and data
+  age; ground tracks; passes over a ground station.
+- Population statistics (altitude, inclination, regimes).
+- From the old M5: J2 drift, Lambert, the rocket equation.
+
+**Exit:** propagation matches the SGP4 verification vectors; the ISS's
+position agrees with an independent reference to the accuracy SGP4 claims.
+
+### R4: Research visualizations (M)
+*Grows alongside R2 and R3.*
+- Scatter, histogram and time-series charts in the existing chart system
+  (validated palette, a table view for every chart).
+- Figures for reports drawn with Matplotlib in the same palette.
+
+**Exit:** every R2 and R3 view has its chart and table, and its figure export.
+
+### R5: Research reports (M)
+*Depends on R1–R4.*
+- A report bundle: inputs, data snapshots with their download times,
+  results, figures, assumptions and citations from the library, as Markdown
+  plus CSV.
+- Generated from the UI or the `orbital` command; reproducible from its
+  recorded inputs.
+
+**Exit:** a report regenerated from its inputs is identical.
+
+### Later: hardening and deployment
+- Accessibility audit; performance budgets; the frame-rate check on real
+  hardware (from M2).
+- If ORBITAL is ever served publicly: authentication, and a public mode that
+  shows metadata and links to sources instead of serving downloaded files.
 
 ---
 
@@ -156,18 +213,17 @@ typical questions get their first token in under 3 s.
 
 ```mermaid
 graph LR
-  M0[M0 Foundations] --> M1[M1 Physics core + API]
-  M0 --> M2[M2 3D visualization]
-  M1 -. golden vectors .-> M2
-  M1 --> M3[M3 Workbench]
-  M2 --> M3
-  M3 --> A((MVP-α))
-  M1 --> M4[M4 AI assistant]
-  M3 --> M4
-  M4 --> B((MVP))
-  M3 --> M5[M5 Advanced mechanics]
-  M4 --> M5
-  B --> M6[M6 Hardening + deploy]
+  M3[M0–M3 Workbench] --> R0[R0 Research foundations]
+  R0 --> R1[R1 Paper library]
+  R0 --> R2[R2 Data explorer]
+  R2 --> R3[R3 Orbital analysis]
+  R2 -.-> R4[R4 Visualizations]
+  R3 -.-> R4
+  R1 --> R5[R5 Reports]
+  R3 --> R5
+  R4 --> R5
+  R3 --> MVP((MVP: R0–R3 + basic report))
+  R1 --> MVP
 ```
 
 External dependencies:
@@ -175,9 +231,12 @@ External dependencies:
 | Dependency | Needed by | Note |
 |---|---|---|
 | `aerospace-mcp` 0.2.0 (PyPI wheels) | M1 | Alpha; pinned and wrapped behind an adapter |
-| `fastmcp` | M1 (pin), M4 (bridge) | Breaking renames between majors; pinned |
-| NASA Blue Marble textures | M2 | Public domain; bundle downsized versions |
-| Anthropic API key | M4 | Server-side only; the MVP runs locally |
+| `fastmcp` 4.2.10 | M1 (pin) | Installed by aerospace-mcp; pinned past its vulnerable 2.x line |
+| NASA Blue Marble textures | M2 | Public domain; bundled, downsized |
+| arXiv API | R1 | One request every 3 s, one connection; metadata CC0; PDFs for personal research use only |
+| NASA NTRS API | R1 | Public; copyright status per record; cite NASA STI |
+| CelesTrak GP data | R2 | One download per 2-hour update (enforced); OMM CSV; SGP4 |
+| `pypdf`, `sgp4`, `astropy`, `matplotlib` | R1, R3, R3, R4 | Added when first used |
 
 ---
 
@@ -185,21 +244,20 @@ External dependencies:
 
 | Risk | Impact | Mitigation |
 |---|---|---|
+| Breaking a source's usage rules | ORBITAL's address gets blocked (CelesTrak firewalls after 50 errors in 2 h) | Rules enforced in one place (`orbital.ingest`), read from the download log; tests per rule |
+| Redistributing what may only be used privately | License violation | arXiv PDFs stay local; copyright status stored per NTRS record; a public mode would serve metadata and links only |
+| Real data read through an idealized model | Wrong conclusions | Every result names its model (two-body, SGP4) and its data's age; GP data goes only to SGP4 |
+| Old GP data | Positions off by kilometers per day of age | The data's age is shown everywhere it is used |
 | The browser animator and the backend physics drift apart | Animation disagrees with the numbers | Shared golden vectors; parity test in CI |
 | aerospace-mcp churn (alpha, single maintainer) | Upgrades break things | Exact pins, an adapter layer, our own known-answer tests, upgrade gate |
-| The assistant states numbers it did not compute | Teaches wrong physics | Tool-only rule for numbers, visible trace, eval gate |
-| Users read idealized results as real mission data | Misplaced trust | Model badge on every result, validity guards, disclaimer |
-| AI cost or abuse once public | Spending | Budgets and rate limits in M4; auth before any public deploy (M6) |
-| 3D precision and performance at GEO-to-lunar scales | Jitter, slow frames | Scene units, log depth, floating origin, instancing |
-| Scope creep (49 tools are tempting) | MVP slips | Allowlist; any new feature lands only with its assumptions and golden tests |
+| PDFs without text, odd layouts | Missing or wrong search text | Flag PDFs without a text layer; keep extraction quality visible per paper |
+| Storage growth (PDFs, snapshots) | Disk fills | Content-addressed files (no duplicates); the data directory is the user's to place |
 
 ---
 
 ## Decisions
 
-1. **Where the Claude agent loop runs: decided.** In our FastAPI backend,
-   on the Messages API ([ADR 0001](adr/0001-agent-loop-in-backend.md)).
-2. **Deployment target and public access.** Not needed until M6; the MVP
-   runs locally.
-3. **MVP scope.** Is the MVP above the right cut, or should something
-   from M5 (for example, J2 ground tracks) move into it?
+1. **No LLM layer: decided** ([ADR 0006](adr/0006-research-platform-without-llm.md)).
+2. **MVP scope.** R0–R3 plus a basic report, as above.
+3. **Public deployment.** Not planned; ORBITAL runs locally. If that
+   changes, see "Later" above.

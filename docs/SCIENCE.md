@@ -1,9 +1,8 @@
 # ORBITAL: Physical Model, Assumptions and Validation
 
 This is ORBITAL's **model card**. The `/v1/model-card` endpoint serves
-the same content, the UI shows it behind the ⓘ badge, and the assistant's
-system prompt includes it. When the physics changes, this file changes in
-the same pull request.
+the same content, and the UI shows it behind the ⓘ badge. When the
+physics changes, this file changes in the same pull request.
 
 > **Educational use only.** ORBITAL demonstrates idealized orbital
 > mechanics. It is not mission-planning, navigation or operations
@@ -22,7 +21,8 @@ the same pull request.
 | Earth sphere of influence (Laplace) | ≈ 924,500 km | a⊕ (m⊕/m☉)^⅖ |
 
 ORBITAL re-exports these values from `aerospace-mcp` rather than
-redefining them, so the UI and the assistant cannot disagree.
+redefining them, so ORBITAL's own calculations and the library's cannot
+disagree.
 
 ---
 
@@ -67,8 +67,7 @@ not a star catalog.
 ## 3. Validity guards
 
 The backend checks every request against these limits and attaches
-warnings or errors to the result. The assistant receives the same
-messages. Errors are HTTP 422 responses whose `type` is the code below;
+warnings or errors to the result. Errors are HTTP 422 responses whose `type` is the code below;
 notices travel in the result's `model.notices`. The code that applies them
 is `services/api/src/orbital/core/validity.py`, and `GET /v1/model-card`
 lists them; a test fails if the two disagree.
@@ -149,8 +148,8 @@ R⊕, and GEO is r = 42,164 km.
 
 ### 4.3 Teaching moments built into the model
 
-Some of these limits make good teaching material, and the UI and the
-assistant should say so:
+Some of these limits make good teaching material, and the UI should say
+so:
 
 - At r₂/r₁ ≈ 57 (LEO to lunar distance), a bi-elliptic transfer with
   r_b = 2 r₂ saves 133 m/s, but takes 39 days instead of 5. A larger r_b
