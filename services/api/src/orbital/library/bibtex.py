@@ -1,10 +1,13 @@
 """BibTeX entries for papers in the library.
 
 arXiv preprints are ``@misc`` with the ``eprint`` fields arXiv recommends,
-NASA reports ``@techreport``, journal papers ``@article`` (when a venue is
-known), and anything else ``@misc``. Keys look like ``barker1964application``
+NASA reports ``@techreport``, journal papers ``@article`` and conference
+papers ``@inproceedings`` (NTRS records with a journal or conference and no
+report number, by their document type), other papers with a venue
+``@article``, and anything else ``@misc``. Keys look like ``barker1964application``
 and are made unique within one export. Text is escaped for LaTeX, and titles
-are braced so that capitals survive the bibliography style.
+are braced so that capitals survive the bibliography style. arXiv titles
+are their authors' TeX, so their ``$...$`` math is kept as written.
 """
 
 from __future__ import annotations
@@ -29,10 +32,18 @@ _LATEX_SPECIAL: Final = {
     "^": r"\textasciicircum{}",
 }
 _STOPWORDS: Final = frozenset({"a", "an", "the", "on", "of", "for", "and", "in", "to", "with"})
+#: TeX inline math: no space just inside the dollars ("costs 5$ or 6$" is no math).
+_MATH: Final = re.compile(r"(\$(?=\S)[^$]+(?<=\S)\$)")
+_CONFERENCE: Final = re.compile(r"conference|proceedings|meeting|presentation|symposium", re.I)
 
 
-def escape(text: str) -> str:
-    return "".join(_LATEX_SPECIAL.get(c, c) for c in " ".join(text.split()))
+def escape(text: str, keep_math: bool = False) -> str:
+    text = " ".join(text.split())
+    pieces = _MATH.split(text) if keep_math else [text]  # odd pieces are $...$ spans
+    return "".join(
+        piece if i % 2 else "".join(_LATEX_SPECIAL.get(c, c) for c in piece)
+        for i, piece in enumerate(pieces)
+    )
 
 
 def _ascii(text: str) -> str:
@@ -54,8 +65,15 @@ def base_key(paper: Paper) -> str:
     return f"{who or 'anon'}{paper.year or ''}{what}"
 
 
+def _ntrs_kind(paper: Paper) -> str:
+    if paper.report_number or not paper.venue:
+        return "techreport"
+    return "inproceedings" if _CONFERENCE.search(paper.doc_type or "") else "article"
+
+
 def entry(paper: Paper, key: str) -> str:
-    fields: list[tuple[str, str]] = [("title", "{" + escape(paper.title) + "}")]
+    title = escape(paper.title, keep_math=paper.source == "arxiv")
+    fields: list[tuple[str, str]] = [("title", "{" + title + "}")]
     if paper.authors:
         fields.append(("author", " and ".join(escape(a) for a in paper.authors)))
     if paper.year:
@@ -63,6 +81,8 @@ def entry(paper: Paper, key: str) -> str:
     if paper.arxiv_id:
         kind = "misc"
         fields += [("eprint", paper.arxiv_id), ("archivePrefix", "arXiv")]
+    elif paper.source == "ntrs" and _ntrs_kind(paper) != "techreport":
+        kind = _ntrs_kind(paper)
     elif paper.source == "ntrs":
         kind = "techreport"
         fields.append(("institution", "NASA"))
@@ -73,7 +93,8 @@ def entry(paper: Paper, key: str) -> str:
     else:
         kind = "misc"
     if paper.venue:
-        fields.append(("journal" if kind == "article" else "howpublished", escape(paper.venue)))
+        name = {"article": "journal", "inproceedings": "booktitle"}.get(kind, "howpublished")
+        fields.append((name, escape(paper.venue)))
     if paper.doi:
         fields.append(("doi", paper.doi))
     if paper.source_url:

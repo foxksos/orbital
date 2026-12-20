@@ -154,6 +154,78 @@ def test_the_title_comes_after_nasas_cover_notice(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    "title",
+    [
+        "GOES-16 ABI navigation assessment",
+        "APOLLO 11 MISSION REPORT",
+        "NASA JPL DSN Tracking of Voyager 2",
+        "GPS L1 C/A Signal Acquisition Methods",
+        "Star identification by template matching",
+    ],
+)
+def test_real_titles_survive_as_metadata_and_as_page_text(tmp_path: Path, title: str) -> None:
+    pages = paper_pages("x")
+    pages[0] = [(16, title), (12, "John Smith and Jane Doe"), *pages[0][1:]]
+    assert extract_pdf(make_pdf(tmp_path / "m.pdf", pages, {"/Title": title}), "m").title == title
+    assert extract_pdf(make_pdf(tmp_path / "p.pdf", pages), "p.pdf").title == title
+
+
+def test_a_byline_of_names_is_cut_but_a_title_word_is_not(tmp_path: Path) -> None:
+    pages = paper_pages("x")
+    pages[0] = [(16, "TRANSFER ORBIT MISSION I M Walters, J F Baker"), *pages[0][1:]]
+    assert extract_pdf(make_pdf(tmp_path / "a.pdf", pages), "a.pdf").title == (
+        "TRANSFER ORBIT MISSION"
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "year"),
+    [
+        ("June 1963", 1963),
+        ("MAY 1972", 1972),
+        ("29 Sept. 1990", 1990),
+        ("Mars 2020 Mission Overview", None),
+        ("Juno 2016 results", None),
+    ],
+)
+def test_only_real_month_names_date_a_title_page(
+    tmp_path: Path, line: str, year: int | None
+) -> None:
+    pages = paper_pages("x")
+    pages[0] = [(16, "Rendezvous Targeting for Circular Orbits"), line, *pages[0][1:]]
+    assert extract_pdf(make_pdf(tmp_path / "y.pdf", pages), "y.pdf").year == year
+
+
+@pytest.mark.parametrize(
+    ("meta", "authors"),
+    [
+        ("John Smith, Jane Doe", ["John Smith", "Jane Doe"]),
+        ("A. Author, B. Author, C. Author", ["A. Author", "B. Author", "C. Author"]),
+        ("Smith, John and Doe, Jane", ["Smith, John", "Doe, Jane"]),
+        ("John Smith, Jr.", ["John Smith, Jr."]),
+    ],
+)
+def test_comma_separated_authors(tmp_path: Path, meta: str, authors: list[str]) -> None:
+    pdf = make_pdf(tmp_path / "c.pdf", paper_pages("Orbit Raising Notes"), {"/Author": meta})
+    assert extract_pdf(pdf, "c").authors == authors
+
+
+def test_ids_quoted_on_the_first_page_are_not_the_papers_own(tmp_path: Path) -> None:
+    pages = paper_pages("x")
+    pages[0] = [
+        "Reply to a comment on low-thrust spirals",
+        "This note answers the comment at https://arxiv.org/abs/2301.12345 on our",
+        "earlier paper, doi:10.2514/1.G001234, published last year.",
+        *pages[0][1:],
+    ]
+    info = extract_pdf(make_pdf(tmp_path / "r.pdf", pages), "r.pdf")
+    assert (info.arxiv_id, info.doi) == (None, None)
+    pages[0].insert(1, "DOI: 10.2514/1.G009999")  # a labelled DOI line in the header
+    info = extract_pdf(make_pdf(tmp_path / "s.pdf", pages), "s.pdf")
+    assert (info.doi, info.doi_from_text) == ("10.2514/1.g009999", True)
+
+
+@pytest.mark.parametrize(
     ("raw", "doi"),
     [
         ("https://doi.org/10.2514/1.G001234.", "10.2514/1.g001234"),
@@ -349,3 +421,84 @@ def test_bibtex_keys_are_unique(library: Library) -> None:
     text = export([library.get(a), library.get(b)])  # type: ignore[list-item]
     assert "@misc{lovelace2024transfers," in text
     assert "@misc{lovelace2024transfersa," in text
+
+
+def test_a_partly_typed_word_keeps_its_results(tmp_path: Path) -> None:
+    library = Library(open_database(tmp_path), tmp_path)
+    paper = add(library, "Trajectory optimization of orbiting spacecraft transfers")
+    typed_words = ["optim", "optimi", "optimiz", "optimizat", "optimization", "orbiti", "orbitin"]
+    for typed in [*typed_words, "spacecraft trajectory optimi", '"orbiting spacecraft" transfe']:
+        hits, total = library.search(typed)
+        assert total == 1, typed
+        assert hits[0].paper.id == paper
+
+
+def test_fts_query_offers_completions_for_the_last_word() -> None:
+    assert fts_query("lunar optimi", lambda w: ["optimization", "optimize"]) == (
+        '"lunar" AND ("optimi"* OR "optimization" OR "optimize")'
+    )
+    assert fts_query('"optimi"', lambda w: ["optimization"]) == '"optimi"'  # quoted: exact
+
+
+def test_attaching_a_pdf_indexes_its_text(tmp_path: Path) -> None:
+    library = Library(open_database(tmp_path), tmp_path)
+    paper = library.add(PaperInput(title="Metadata only", source="arxiv", arxiv_id="2508.03466"))
+    library.attach_pdf(
+        paper,
+        pdf_path="raw/arxiv/abc.pdf",
+        pdf_sha256="abc",
+        pages=3,
+        text_status="extracted",
+        text_source="pdf",
+        body="genetic algorithm three impulse",
+    )
+    stored = library.get(paper)
+    assert stored is not None
+    assert (stored.pdf_path, stored.pages, stored.text_status) == (
+        "raw/arxiv/abc.pdf",
+        3,
+        "extracted",
+    )
+    assert library.search('"three impulse"')[1] == 1
+
+
+def test_ntrs_journal_and_conference_papers_get_their_bibtex_types(tmp_path: Path) -> None:
+    library = Library(open_database(tmp_path), tmp_path)
+    journal = library.add(
+        PaperInput(
+            title="Simple proof of the global optimality of the Hohmann transfer",
+            source="ntrs",
+            ntrs_id="19920064136",
+            venue="Journal of Guidance, Control, and Dynamics",
+            doc_type="Reprint (Version printed in journal)",
+        )
+    )
+    meeting = library.add(
+        PaperInput(
+            title="Cassini maneuver automation",
+            source="ntrs",
+            ntrs_id="20060043642",
+            venue="AIAA/AAS Astrodynamics Specialist Conference",
+            doc_type="Conference Paper",
+        )
+    )
+    text = export([p for p in library.all() if p.id in (journal, meeting)])
+    assert "@article{" in text
+    assert "journal = {Journal of Guidance, Control, and Dynamics}" in text
+    assert "@inproceedings{" in text
+    assert "booktitle = {AIAA/AAS Astrodynamics" in text
+    assert "@techreport" not in text
+
+
+def test_arxiv_title_math_is_kept(tmp_path: Path) -> None:
+    library = Library(open_database(tmp_path), tmp_path)
+    paper = library.add(
+        PaperInput(
+            title="Low-thrust transfers with $J_2$ and $\\Delta v$ limits",
+            source="arxiv",
+            arxiv_id="2501.00001",
+        )
+    )
+    stored = library.get(paper)
+    assert stored is not None
+    assert "title = {{Low-thrust transfers with $J_2$ and $\\Delta v$ limits}}" in export([stored])

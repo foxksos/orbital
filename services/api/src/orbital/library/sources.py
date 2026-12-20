@@ -7,6 +7,8 @@ response shapes are pinned by real responses in ``tests/fixtures``.
 
 from __future__ import annotations
 
+import html
+import html.entities
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -24,6 +26,51 @@ _ATOM: Final = {
     "opensearch": "http://a9.com/-/spec/opensearch/1.1/",
 }
 _ARXIV_ID: Final = re.compile(rf"({ARXIV_NEW}|{ARXIV_OLD})(v(\d+))?")
+#: Words arXiv's search does not index: as required terms they match nothing
+#: ("hohmann and transfer" found 0 papers, "hohmann transfer" 26).
+ARXIV_STOPWORDS: Final = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "but",
+        "by",
+        "for",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "such",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "will",
+        "with",
+    }
+)
+#: NTRS writes some symbols as images: <img src='delta.gif'>.
+_SYMBOL_IMAGE: Final = re.compile(r"<img\b[^<>]*?src=['\"]?(?:[^'\"<>]*/)?(\w+)\.gif[^<>]*>", re.I)
+_SYMBOLS: Final = {"delta": "\u0394"}  # delta-v is written with a capital delta
+_HTML_TAG: Final = re.compile(
+    r"</?(?:img|sub|sup|i|b|em|strong|br|p|span|a|div|font|u|small)\b[^<>]*>", re.I
+)
 
 #: NTRS copyright determinations, in words. Unknown values are shown as given.
 NTRS_COPYRIGHT: Final = {
@@ -39,6 +86,19 @@ class SourceError(Exception):
 
 def _words(text: str) -> list[str]:
     return [" ".join(re.findall(r"\w+", p or w)) for p, w in re.findall(r'"([^"]*)"?|(\S+)', text)]
+
+
+def _plain(text: str) -> str:
+    """NTRS text without HTML: symbol images become their symbols, tags go."""
+
+    def symbol(match: re.Match[str]) -> str:
+        name = match.group(1)
+        code = html.entities.name2codepoint.get(name) or html.entities.name2codepoint.get(
+            name.lower()
+        )
+        return _SYMBOLS.get(name.lower()) or (chr(code) if code else "")
+
+    return " ".join(html.unescape(_HTML_TAG.sub("", _SYMBOL_IMAGE.sub(symbol, text))).split())
 
 
 # ---------------------------------------------------------------- arXiv
@@ -68,9 +128,15 @@ def arxiv_id(text: str) -> str | None:
 
 def arxiv_search_url(query: str, max_results: int = 20) -> str:
     """All words and phrases must match, in any field; best matches first."""
-    terms = [t for t in _words(query) if t]
+    words = [t for t in _words(query) if t]
+    # Common words are dropped, except inside a quoted phrase.
+    terms = [t for t in words if " " in t or t.lower() not in ARXIV_STOPWORDS]
     if not terms:
-        raise ValueError("an arXiv search needs at least one word")
+        raise ValueError(
+            "an arXiv search needs at least one word other than common words like 'the'"
+            if words
+            else "an arXiv search needs at least one word"
+        )
     search = " AND ".join(f'all:"{t}"' if " " in t else f"all:{t}" for t in terms)
     params = {
         "search_query": search,
@@ -175,7 +241,7 @@ def ntrs_copyright(record: dict[str, Any]) -> str:
 def parse_ntrs_record(record: dict[str, Any]) -> NtrsRecord:
     try:
         ntrs_id = str(record["id"])
-        title = " ".join(str(record["title"]).split())
+        title = _plain(str(record["title"]))
     except KeyError as error:
         raise SourceError(f"NTRS record without {error}") from error
     authors = [
@@ -204,7 +270,7 @@ def parse_ntrs_record(record: dict[str, Any]) -> NtrsRecord:
     return NtrsRecord(
         ntrs_id=ntrs_id,
         title=title,
-        abstract=" ".join(str(record.get("abstract") or "").split()),
+        abstract=_plain(str(record.get("abstract") or "")),
         authors=authors,
         published=published,
         year=int(published[:4]) if published else None,

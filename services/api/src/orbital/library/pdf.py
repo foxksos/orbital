@@ -5,7 +5,12 @@ text also contains the arXiv ids and DOIs of the papers it cites, so:
 
 - the arXiv id comes from the PDF's metadata (arXiv's own PDFs carry
   ``/arXivID``) or from arXiv's stamp line, ``arXiv:2508.03466v1 [astro-ph.EP]``;
-- the DOI comes from the metadata (``/DOI``) or the first page.
+- the DOI comes from the metadata (``/DOI``) or from a line at the top or
+  bottom of the title page that starts with it (``DOI: 10.…``,
+  ``https://doi.org/10.…``), never from running text.
+
+Ids read from the text (the stamp line, a page's DOI line) are flagged, so an
+import never refuses a file on their strength alone.
 
 A PDF that yields almost no text is reported as having no text layer (a
 scan); OCR is not done here.
@@ -13,12 +18,15 @@ scan); OCR is not done here.
 Title, authors and year are best guesses, made in this order and shown to
 the user as editable:
 
-- title: the PDF's ``/Title`` if it reads like one (word processors fill it
-  with "Proceedings Template - WORD" or a file name), else the largest text
-  on the title page that reads like one, else the file name if it is made of
-  words, else the first line that reads like one;
-- authors: ``/Author`` only if every name looks like a person's (it often
-  holds the operator's account or "NASA_CASI");
+- title: the PDF's ``/Title`` as written if it reads like one (word
+  processors fill it with "Proceedings Template - WORD" or a file name), else
+  the largest text on the title page that reads like one, else the file name
+  if it is made of words, else the first line that reads like one; text from
+  the page loses a leading report number ("AAS 24-337") and a byline set in
+  the same size ("By David F. Thom", "I M Walters, J F Baker");
+- authors: ``/Author``, split at semicolons, " and ", and commas between full
+  names, only if every name looks like a person's (it often holds the
+  operator's account or "NASA_CASI");
 - year: arXiv's stamp, else a date line on the title page ("June 1963"),
   else the creation date only when an authoring tool (LaTeX, Word, ...) made
   the file: a scanned report's creation date is the day it was scanned.
@@ -58,14 +66,22 @@ _YEAR_IN_DATE: Final = re.compile(r"D?:?(\d{4})")
 _FILE_NAME: Final = re.compile(r"\.(docx?|dvi|tex|pdf|ps|indd|rtf|pptx?)$", re.IGNORECASE)
 #: Text that fills a title's place but is not one.
 _NOT_A_TITLE: Final = re.compile(
-    r"untitled|microsoft (word|powerpoint)|powerpoint presentation|template|^arxiv:|"
+    r"^untitled\b|microsoft (word|powerpoint)|powerpoint presentation|^arxiv:|"
+    r"proceedings template|template\s*[-\u2013]\s*word|"
     r"general disclaimer|^document\b|national aeronautics and space administration|"
     r"^(nasa )?technical( (note|memorandum|report|paper|translation)s?)?$|"
     r"^(abstract|introduction|contents|preface|foreword|acknowledge?ments?)$",
     re.IGNORECASE,
 )
-#: A report number before the title on the same line: "AAS 24-337 ...".
-_REPORT_PREFIX: Final = re.compile(r"^(?:\(?preprint\)?\s*)?(?:[A-Z]{2,6}[\s-]?\d[\dxX-]*\s+)+")
+#: A paper number of a known series before the title on the same line:
+#: "AAS 24-337 ...", "(Preprint) AAS 15-613", "AIAA 2023-1234", "IAC-19-C1.2.3".
+_REPORT_PREFIX: Final = re.compile(
+    r"^(?:(?i:\(?preprint\)?)\s*)?(?:(?:AAS|AIAA|IAC|IEPC)[\s-]+\d{2,4}(?:-[\w.]+)?\s+)+"
+)
+#: One person's name as a byline prints it: "David F. Thom", "J F Baker", "I M Shurmer*".
+_NAME: Final = r"(?:[A-Z][a-z'\-]+|[A-Z]\.?)(?:\s+(?:[A-Z][a-z'\-]+|[A-Z]\.?)){1,3}[*\d]*"
+_NAME_LIST: Final = re.compile(rf"^{_NAME}(?:\s*(?:,|\band\b|&)\s*{_NAME})+,?$")
+_DOI_LINE: Final = re.compile(r"^\s*(?:doi\s*:?\s*|https?://(?:dx\.)?doi\.org/)10\.\d{4,9}/", re.I)
 #: The notice NASA's Center for AeroSpace Information put before scanned reports.
 _COVER_NOTICE: Final = re.compile(r"^\s*General Disclaimer", re.IGNORECASE)
 _NOT_A_PERSON: Final = re.compile(
@@ -74,7 +90,10 @@ _NOT_A_PERSON: Final = re.compile(
     r"nasa|microsoft|adobe|unknown)\b",
     re.IGNORECASE,
 )
-_MONTH: Final = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
+_MONTH: Final = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    r"sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+)
 _DATE: Final = re.compile(
     rf"\b{_MONTH}\s+(?:\d{{1,2}}(?:st|nd|rd|th)?,?\s+)?((?:19|20)\d\d)\b"
     rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH},?\s+((?:19|20)\d\d)\b",
@@ -102,6 +121,9 @@ class PdfText:
     doi: str | None = None
     arxiv_id: str | None = None
     license: str | None = None
+    #: The id was read from the page (stamp line, DOI line), not the metadata.
+    arxiv_id_from_text: bool = False
+    doi_from_text: bool = False
 
 
 def normalize_doi(raw: str) -> str | None:
@@ -115,22 +137,28 @@ def normalize_doi(raw: str) -> str | None:
 def _without_byline(text: str, authors: list[str]) -> str:
     """Drop the author line that shares a title's font size."""
     words = text.split()
-    # An all-caps title runs into its mixed-case byline: "... SCHEME By David F. Thom".
+    # An all-caps title runs into its mixed-case byline: "... SCHEME By David F. Thom",
+    # "... MISSION I M Walters, J F Baker". Cut only where a byline follows.
     first_lower = next((i for i, w in enumerate(words) if any(c.islower() for c in w)), None)
     if first_lower is not None and first_lower >= 3:
-        words = words[:first_lower]
-        while len(words) > 3 and re.fullmatch(r"[A-Z]\.?", words[-1]):  # initials: "I M"
-            words.pop()
-        text = " ".join(words)
+        start = first_lower
+        while start > 3 and re.fullmatch(r"[A-Z]\.?", words[start - 1]):  # initials: "I M"
+            start -= 1
+        rest = " ".join(words[start:])
+        if re.match(r"by\b", rest, re.IGNORECASE) or _NAME_LIST.match(rest):
+            text = " ".join(words[:start])
     for name in authors:  # "... Determination Analysis Sungpil Yoon"
         if text.endswith(f" {name}"):
             text = text.removesuffix(f" {name}").rstrip(" ,")
     return text
 
 
-def _plausible_title(raw: str, authors: list[str]) -> str | None:
-    """``raw`` cleaned up if it reads like a title, else None."""
-    text = _without_byline(_REPORT_PREFIX.sub("", " ".join(raw.split())), authors)
+def _plausible_title(raw: str, authors: list[str], *, from_metadata: bool = False) -> str | None:
+    """``raw`` cleaned up if it reads like a title, else None. A metadata title
+    is taken as written: only text from the page loses a report number or byline."""
+    text = " ".join(raw.split())
+    if not from_metadata:
+        text = _without_byline(_REPORT_PREFIX.sub("", text), authors)
     if not 12 <= len(text) <= 300 or _NOT_A_TITLE.search(text) or _FILE_NAME.search(text):
         return None
     if len(re.findall(r"[^\W\d_]{3,}", text)) < 2:
@@ -183,8 +211,10 @@ def _title(
         line for line in title_page.splitlines() if not line.lower().startswith(("arxiv:", "http"))
     ]
     # A scan's text is OCR, often garbled: a file name made of words is safer.
+    metadata = _plausible_title(meta_title or "", authors, from_metadata=True)
+    if metadata:
+        return metadata
     candidates = [
-        meta_title or "",
         *(named if scanned else []),
         *(text for _, text in blocks),
         *([] if scanned else named),
@@ -200,7 +230,14 @@ def _title(
 def _authors(meta_author: str | None) -> list[str]:
     if not meta_author:
         return []
-    names = [" ".join(n.split()) for n in re.split(r";|\s+and\s+", meta_author) if n.strip()]
+    names: list[str] = []
+    for part in re.split(r";|\s+and\s+", meta_author):
+        pieces = [" ".join(p.split()) for p in part.split(",") if p.strip()]
+        # "John Smith, Jane Doe" is two people; "Smith, John" and "John Smith, Jr." are one.
+        if len(pieces) > 1 and all(len(p.split()) >= 2 for p in pieces):
+            names += pieces
+        elif pieces:
+            names.append(", ".join(pieces))
     if any(_NOT_A_PERSON.search(n) or len(n.split()) > 5 for n in names):
         return []
     return names
@@ -256,20 +293,26 @@ def extract_pdf(path: Path, fallback_title: str) -> PdfText:
     title_page = chunks[title_index] if chunks else ""
     meta_str = {str(k): str(v) for k, v in meta.items()}
 
-    arxiv_id = None
-    for source in (meta_str.get("/arXivID", ""), first_page):
-        match = _ARXIV_IN_URL.search(source) or _ARXIV_STAMP.search(source)
-        if match:
-            arxiv_id = match.group(1)
-            break
+    meta_arxiv = meta_str.get("/arXivID", "")
+    in_meta = _ARXIV_IN_URL.search(meta_arxiv) or _ARXIV_STAMP.search(meta_arxiv)
     stamp = _ARXIV_STAMP.search(first_page)
+    arxiv_id = in_meta.group(1) if in_meta else (stamp.group(1) if stamp else None)
+    arxiv_from_text = in_meta is None and arxiv_id is not None
     stamp_year = int(stamp.group(2)) if stamp and stamp.group(2) else None
 
-    doi = normalize_doi(meta_str.get("/DOI", "")) or normalize_doi(title_page[:5_000])
+    doi = normalize_doi(meta_str.get("/DOI", ""))
+    doi_from_text = False
+    if doi is None:
+        lines = title_page.splitlines()
+        for line in [*lines[:15], *lines[-15:]]:
+            if _DOI_LINE.match(line):
+                doi, doi_from_text = normalize_doi(line), True
+                break
     if doi and doi.startswith("10.48550/arxiv."):
         # arXiv's own DOI duplicates the arXiv id; keep it only as an id.
-        arxiv_id = arxiv_id or doi.removeprefix("10.48550/arxiv.")
-        doi = None
+        if arxiv_id is None:
+            arxiv_id, arxiv_from_text = doi.removeprefix("10.48550/arxiv."), doi_from_text
+        doi, doi_from_text = None, False
 
     license_url = meta_str.get("/License", "").strip() or None
     blocks = sized[title_index] if title_index < len(sized) else []
@@ -291,4 +334,6 @@ def extract_pdf(path: Path, fallback_title: str) -> PdfText:
         doi=doi,
         arxiv_id=arxiv_id,
         license=license_url,
+        arxiv_id_from_text=arxiv_from_text,
+        doi_from_text=doi_from_text,
     )

@@ -270,7 +270,7 @@ Endpoints (all SI internally; the UI converts for display):
 | GET, PATCH, DELETE | `/v1/library/papers/{id}` | One paper; edit title, authors, year, DOI, venue, tags, notes; remove |
 | GET | `/v1/library/papers/{id}/pdf` | The stored PDF, to the local user (off with `ORBITAL_SERVE_PDFS=0`) |
 | GET | `/v1/library/export.bib` | BibTeX for chosen papers or a filtered set |
-| POST | `/v1/library/import/pdf` | Upload a PDF (raw body, up to 200 MB) |
+| POST | `/v1/library/import/pdf` | Upload a PDF (raw body sent as `application/pdf`, up to 200 MB) |
 | GET | `/v1/library/arxiv/search`, `/v1/library/ntrs/search` | Search a source (downloads, within its rules) |
 | POST | `/v1/library/import/arxiv`, `/v1/library/import/ntrs` | Import one record, with its PDF if asked |
 
@@ -331,7 +331,11 @@ quoted rule beside each value). Before any request the downloader checks:
    well before CelesTrak's firewall at 50 in 2 hours);
 5. the source's minimum interval has passed (arXiv: 3 s, one connection).
 
-Redirects are reported, not followed. Requests identify the software and
+Redirects are reported as errors, not followed, with one exception: a single
+hop over HTTPS to a host the source's policy names (NTRS answers its download
+links with a 302 to a pre-signed URL on its storage bucket,
+`sti-public.s3.us-gov-west-1.amazonaws.com`); the signed URL is never logged
+or shown. Requests identify the software and
 never the person running it, and ask for gzip. Every outcome is a row in the
 `fetches` table: source, URL, time, outcome, HTTP status, size, SHA-256,
 content type, license and detail. The rules are read back from that log,
@@ -364,8 +368,17 @@ where the downloader stored them, under `raw/`.
 ranked by BM25 with weights 10/5/3/1/2, porter stemming and diacritics
 folded. User input is quoted before it reaches FTS5. Hyphenated words
 become phrases, and the last word gets a prefix match, so search works
-while typing. Results carry highlighted snippets as text segments, never as
-HTML.
+while typing. Because the index holds stems, the last word also matches the
+library's words that begin with it (from an unstemmed word list), so a word
+half typed keeps its results. Results carry highlighted snippets as text
+segments, never as HTML.
+
+**Requests from other sites** are refused (HTTP 403) on every library
+endpoint: the browser's `Sec-Fetch-Site` (forwarded by the `/api` proxy) or
+an `Origin` that is not the API's host gives them away. A web page elsewhere
+can therefore neither add, change or remove papers nor make ORBITAL download
+from a source, and uploads must be sent as `application/pdf`, which no page
+can send to another site without asking first.
 
 **Verified (exit check, 2026-12-20).** 50 papers were imported for real
 (20 arXiv, 20 NTRS, 10 local PDFs). Metadata matched the source records for

@@ -11,7 +11,8 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
-from collections.abc import Iterator, Sequence
+import unicodedata
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +25,8 @@ _MARK_START: Final = "\x02"
 _MARK_END: Final = "\x03"
 MAX_NOTES_CHARS: Final = 20_000
 MAX_TAG_CHARS: Final = 40
+#: Words offered for a partly typed last word (search as you type).
+MAX_COMPLETIONS: Final = 20
 
 
 @dataclass
@@ -48,6 +51,7 @@ class PaperInput:
     license: str | None = None
     copyright: str | None = None
     fetch_id: int | None = None
+    doc_type: str | None = None
 
 
 @dataclass
@@ -77,6 +81,7 @@ class Paper:
     added_at: float
     updated_at: float
     fetch_id: int | None
+    doc_type: str | None = None
 
 
 @dataclass
@@ -108,12 +113,16 @@ class DuplicatePaper(Exception):  # noqa: N818 - raised as "DuplicatePaper(exist
         self.field_name = field_name
 
 
-def fts_query(text: str) -> str | None:
+def fts_query(text: str, complete: Callable[[str], list[str]] | None = None) -> str | None:
     """User text → a safe FTS5 query: quoted terms and phrases, all required.
 
     ``"hohmann transfer" geostat`` → ``"hohmann transfer" "geostat"*``: the last
     bare word (3+ characters) also matches as a prefix, for search-as-you-type.
     A hyphenated word is a phrase (``bi-elliptic`` → ``"bi elliptic"``).
+
+    The index holds Porter stems, so a partial word longer than its stem
+    ("optimi", stem "optim") is no prefix of anything: ``complete`` names the
+    library's words that start with it, and they are matched as well.
     """
     parts: list[str] = []
     last_bare: int | None = None
@@ -126,8 +135,20 @@ def fts_query(text: str) -> str | None:
     if not parts:
         return None
     if last_bare is not None and last_bare == len(parts) - 1:
-        parts[-1] += "*"
+        word = parts[-1][1:-1]
+        words = complete(word) if complete else []
+        options = [parts[-1] + "*", *('"' + w.replace('"', '""') + '"' for w in words if w != word)]
+        if len(options) > 1:
+            # FTS5 takes no implicit AND before a parenthesis: spell the ANDs out.
+            return " AND ".join([*parts[:-1], "(" + " OR ".join(options) + ")"])
+        parts[-1] = options[0]
     return " ".join(parts)
+
+
+def _fold(text: str) -> str:
+    """Lowercase, without diacritics: how the word list stores words."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
 def normalize_tag(tag: str) -> str:
@@ -201,8 +222,8 @@ class Library:
             cursor = self.conn.execute(
                 "INSERT INTO papers (title, abstract, year, published, venue, doi, arxiv_id, "
                 "ntrs_id, report_number, source, source_url, pdf_path, pdf_sha256, pages, "
-                "text_status, text_source, license, copyright, added_at, updated_at, fetch_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "text_status, text_source, license, copyright, added_at, updated_at, fetch_id, "
+                f"doc_type) VALUES ({', '.join('?' * 22)})",
                 (
                     " ".join(paper.title.split()) or "Untitled",
                     paper.abstract,
@@ -225,6 +246,7 @@ class Library:
                     now,
                     now,
                     paper.fetch_id,
+                    paper.doc_type,
                 ),
             )
             paper_id = int(cursor.lastrowid or 0)
@@ -234,7 +256,60 @@ class Library:
                 "VALUES (?, ?, ?, ?, ?, '')",
                 (paper_id, paper.title, "; ".join(paper.authors), paper.abstract or "", body),
             )
+            self._remember_words(paper.title, "; ".join(paper.authors), paper.abstract, body)
         return paper_id
+
+    def attach_pdf(
+        self,
+        paper_id: int,
+        *,
+        pdf_path: str,
+        pdf_sha256: str,
+        pages: int | None,
+        text_status: str,
+        text_source: str | None,
+        body: str | None,
+        license: str | None = None,
+    ) -> None:
+        """Give a paper that has no PDF its PDF. Its text, if it has one,
+        becomes the paper's indexed full text."""
+        duplicate = self.find_duplicate(pdf_sha256=pdf_sha256)
+        if duplicate and duplicate[0] != paper_id:
+            raise DuplicatePaper(*duplicate)
+        changes: dict[str, Any] = {
+            "pdf_path": pdf_path,
+            "pdf_sha256": pdf_sha256,
+            "pages": pages,
+            "updated_at": time.time(),
+        }
+        if body:
+            changes.update(text_status=text_status, text_source=text_source)
+        if license:
+            changes["license"] = license
+        assignments = ", ".join(f"{column} = ?" for column in changes)
+        with self._transaction():
+            self.conn.execute(
+                f"UPDATE papers SET {assignments} WHERE id = ?", (*changes.values(), paper_id)
+            )
+            if body:
+                self.conn.execute(
+                    "UPDATE papers_fts SET body = ? WHERE rowid = ?", (body, paper_id)
+                )
+                self._remember_words(body)
+
+    def _remember_words(self, *texts: str | None) -> None:
+        words = " ".join(t for t in texts if t)
+        if words.strip():
+            self.conn.execute("INSERT INTO search_words (words) VALUES (?)", (words,))
+
+    def _completions(self, prefix: str) -> list[str]:
+        folded = _fold(prefix)
+        rows = self.conn.execute(
+            "SELECT term FROM search_words_vocab WHERE term >= ? AND term < ? "
+            "ORDER BY doc DESC, term LIMIT ?",
+            (folded, folded + "\U0010ffff", MAX_COMPLETIONS),
+        ).fetchall()
+        return [str(row[0]) for row in rows]
 
     def _set_authors(self, paper_id: int, authors: Sequence[str]) -> None:
         self.conn.execute("DELETE FROM paper_authors WHERE paper_id = ?", (paper_id,))
@@ -305,7 +380,7 @@ class Library:
             )
             params.append(f"%{pattern}%")
 
-        query = fts_query(text)
+        query = fts_query(text, self._completions)
         if query is None:
             clause = f"WHERE {' AND '.join(where)}" if where else ""
             total = self.conn.execute(f"SELECT count(*) FROM papers p {clause}", params).fetchone()[
@@ -411,6 +486,8 @@ class Library:
                 "UPDATE papers_fts SET title = ?, authors = ?, notes = ? WHERE rowid = ?",
                 (updated.title, "; ".join(updated.authors), updated.notes, paper_id),
             )
+            if changes or authors is not None:
+                self._remember_words(updated.title, "; ".join(updated.authors), updated.notes)
         return self.get(paper_id)
 
     def delete(self, paper_id: int) -> bool:

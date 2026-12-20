@@ -56,6 +56,8 @@ const SUMMARY = {
 };
 
 let calls: Call[] = [];
+let summaries: (typeof SUMMARY)[] = [SUMMARY];
+let arxivInLibrary: { in_library: number | null; in_library_has_pdf: boolean } = { in_library: null, in_library_has_pdf: false };
 let stats = { total: 1, by_source: { ntrs: 1 }, year_min: 1992, year_max: 1992, tags: [{ tag: "classics", count: 1 }] };
 let paper: Record<string, unknown> = { ...PAPER };
 
@@ -84,7 +86,13 @@ function stubApi() {
       const path = url.pathname;
       if (path === "/api/v1/library/stats") return Response.json(stats);
       if (path === "/api/v1/library/papers" && request.method === "GET") {
-        return Response.json({ papers: stats.total ? [SUMMARY] : [], total: stats.total, limit: 25, offset: 0 });
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit") ?? 25);
+        const all = stats.total ? summaries : [];
+        return Response.json({ papers: all.slice(offset, offset + limit), total: all.length, limit, offset });
+      }
+      if (path === "/api/v1/library/papers/9" && request.method === "GET") {
+        return Response.json({ ...PAPER, id: 9, title: "A second paper on lunar orbits" });
       }
       if (path === "/api/v1/library/papers/7" && request.method === "GET") return Response.json(paper);
       if (path === "/api/v1/library/papers/7" && request.method === "PATCH") {
@@ -110,7 +118,7 @@ function stubApi() {
               abstract: "Orbital maneuver planning…",
               primary_category: "astro-ph.EP",
               abs_url: "https://arxiv.org/abs/2508.03466",
-              in_library: null,
+              ...arxivInLibrary,
             },
           ],
         });
@@ -141,6 +149,8 @@ function renderLibrary() {
 beforeEach(() => {
   stats = { total: 1, by_source: { ntrs: 1 }, year_min: 1992, year_max: 1992, tags: [{ tag: "classics", count: 1 }] };
   paper = { ...PAPER };
+  summaries = [SUMMARY];
+  arxivInLibrary = { in_library: null, in_library_has_pdf: false };
   window.history.replaceState(null, "", "/library");
   stubApi();
 });
@@ -195,6 +205,30 @@ describe("LibraryView", () => {
     );
   });
 
+  it("pages through long result lists a page at a time", async () => {
+    summaries = Array.from({ length: 30 }, (_, i) => ({ ...SUMMARY, id: 100 + i, title: `Paper ${i}` }));
+    renderLibrary();
+    await waitFor(() => expect(screen.getAllByTestId("library-result")).toHaveLength(25));
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(screen.getAllByTestId("library-result")).toHaveLength(30));
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    const pages = calls.filter((c) => c.path === "/api/v1/library/papers").map((c) => new URLSearchParams(c.search));
+    expect(pages.every((q) => q.get("limit") === "25")).toBe(true);
+    expect(pages.map((q) => q.get("offset"))).toContain("25");
+  });
+
+  it("closes an open edit form when another paper is chosen", async () => {
+    summaries = [SUMMARY, { ...SUMMARY, id: 9, title: "A second paper on lunar orbits" }];
+    renderLibrary();
+    const [first, second] = await screen.findAllByTestId("library-result");
+    fireEvent.click(within(first!).getByRole("button", { name: /Simple proof/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    expect(screen.getByRole("form", { name: "Edit details" })).toBeInTheDocument();
+    fireEvent.click(within(second!).getByRole("button", { name: /second paper/ }));
+    expect(await screen.findByRole("heading", { name: "A second paper on lunar orbits" })).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Edit details" })).toBeNull();
+  });
+
   it("saves tags and notes, and removes a paper after confirming", async () => {
     window.history.replaceState(null, "", "/library?paper=7");
     renderLibrary();
@@ -244,5 +278,21 @@ describe("adding papers", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search NASA NTRS" }), { target: { value: "lunar" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("NASA Technical Reports Server is paused: HTTP 503");
+    fireEvent.click(screen.getByRole("button", { name: "Search" })); // the same words again
+    await waitFor(() => expect(calls.filter((c) => c.path === "/api/v1/library/ntrs/search")).toHaveLength(2));
+  });
+
+  it("offers the PDF of a paper that is here without one", async () => {
+    arxivInLibrary = { in_library: 8, in_library_has_pdf: false };
+    renderLibrary();
+    fireEvent.click(await screen.findByRole("button", { name: "Add papers" }));
+    fireEvent.click(screen.getByRole("tab", { name: "arXiv" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search arXiv" }), { target: { value: "genetic" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    const results = await screen.findByTestId("arxiv-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Add PDF" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/v1/library/import/arxiv")?.body).toEqual({ arxiv_id: "2508.03466", with_pdf: true }),
+    );
   });
 });

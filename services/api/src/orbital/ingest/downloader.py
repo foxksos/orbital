@@ -11,6 +11,10 @@ source. Before any request it checks, in order:
 5. the minimum interval since the source's last request has passed (it
    waits for it).
 
+Redirects are reported as errors, not followed, except one hop over HTTPS to
+a host the source's policy names (``redirect_hosts``: NTRS serves its files
+from pre-signed URLs on its storage bucket). The signed URL is never logged.
+
 Every outcome, the local copies served included, is one row in the
 ``fetches`` table: the download log, with source, URL, time, HTTP status,
 size, SHA-256 and license. The rules are read back from that log, so they

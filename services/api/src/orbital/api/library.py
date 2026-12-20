@@ -7,6 +7,10 @@ API's format, ``{"detail": [{"type", "loc", "msg"}]}``.
 PDFs are served to this app's user only. arXiv allows its e-prints for
 personal research use and forbids serving them from a server, so a public
 deployment must set ``ORBITAL_SERVE_PDFS=0``.
+
+Requests a browser marks as coming from another site (``Sec-Fetch-Site``, or
+an ``Origin`` that is not this host) are refused, so a web page elsewhere
+cannot add papers, change them, or make ORBITAL download from a source.
 """
 
 from __future__ import annotations
@@ -19,8 +23,10 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -36,11 +42,25 @@ from orbital.library.importers import (
     search_arxiv,
     search_ntrs,
 )
+from orbital.library.pdf import normalize_doi
 from orbital.library.sources import SourceError
 from orbital.library.store import MAX_NOTES_CHARS, Filters, Hit, Library, Paper
 from orbital.storage import connect, database_path
 
-router = APIRouter(prefix="/v1/library", tags=["library"])
+
+def _same_site_only(request: Request) -> None:
+    """Refuse what a browser sends on behalf of another site."""
+    fetch_site = request.headers.get("sec-fetch-site")
+    origin = request.headers.get("origin")
+    foreign_origin = origin is not None and urlsplit(origin).netloc != request.headers.get("host")
+    if fetch_site in {"cross-site", "same-site"} or foreign_origin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            [{"type": "cross_site", "loc": [], "msg": "Requests from other sites are refused."}],
+        )
+
+
+router = APIRouter(prefix="/v1/library", tags=["library"], dependencies=[Depends(_same_site_only)])
 
 SourceName = Literal["local", "arxiv", "ntrs"]
 TextStatus = Literal["extracted", "no_text_layer", "no_text", "failed"]
@@ -147,6 +167,9 @@ class ArxivCandidate(BaseModel):
     primary_category: str | None
     abs_url: str
     in_library: int | None = Field(description="The paper's id if it is already here.")
+    in_library_has_pdf: bool = Field(
+        False, description="Whether the paper already here has its PDF (else importing adds it)."
+    )
 
 
 class ArxivSearchResponse(BaseModel):
@@ -167,6 +190,7 @@ class NtrsCandidate(BaseModel):
     has_fulltext: bool
     copyright: str
     in_library: int | None
+    in_library_has_pdf: bool = False
 
 
 class NtrsSearchResponse(BaseModel):
@@ -272,6 +296,11 @@ def _source_errors(error: Exception) -> HTTPException:
     return _problem(422, "invalid_input", str(error))
 
 
+def _has_pdf(library: Library, paper_id: int | None) -> bool:
+    paper = library.get(paper_id) if paper_id is not None else None
+    return paper is not None and paper.pdf_path is not None
+
+
 def _imported(result: ImportResult, response: Response) -> ImportResponse:
     response.status_code = status.HTTP_201_CREATED if result.created else status.HTTP_200_OK
     return ImportResponse(paper_id=result.paper_id, created=result.created, message=result.message)
@@ -365,13 +394,21 @@ def update_paper(paper_id: int, body: PaperUpdate, request: Request, conn: Datab
     library = _library(request, conn)
     _get(library, paper_id)
     sent = body.model_fields_set
+    doi = body.doi
+    if doi:  # "https://doi.org/10.1/ABC" → "10.1/abc"; "" clears the DOI
+        doi = normalize_doi(doi)
+        if doi is None:
+            raise _problem(422, "invalid_doi", f"{body.doi!r} is not a DOI (10.xxxx/...).")
+        other = library.find_duplicate(doi=doi)
+        if other and other[0] != paper_id:
+            raise _problem(409, "duplicate_doi", f"Paper {other[0]} already has the DOI {doi}.")
     updated = library.update(
         paper_id,
         title=body.title,
         authors=body.authors,
         year=body.year,
         clear_year="year" in sent and body.year is None,
-        doi=body.doi,
+        doi=doi,
         venue=body.venue,
         notes=body.notes,
         tags=body.tags,
@@ -472,6 +509,10 @@ async def import_pdf(
 ) -> ImportResponse:
     if getattr(request.app.state, "storage_error", None):
         raise _problem(503, "storage_unavailable", "ORBITAL's local storage is unavailable.")
+    # Not a type a page elsewhere can send without asking first (CORS preflight).
+    media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if media_type != "application/pdf":
+        raise _problem(415, "not_pdf_content", "Send the PDF as the body, as application/pdf.")
     data_dir: Path = request.app.state.data_dir
     (data_dir / "tmp").mkdir(parents=True, exist_ok=True)
     size = 0
@@ -489,16 +530,21 @@ async def import_pdf(
             temp.unlink(missing_ok=True)
             raise
     try:
-        conn = connect(database_path(data_dir))
-        try:
-            result = import_local_pdf(Library(conn, data_dir), temp, filename)
-        finally:
-            conn.close()
+        # Checksum, copy and text extraction take seconds for long PDFs: off the event loop.
+        result = await run_in_threadpool(_import_file, data_dir, temp, filename)
     except ValueError as error:
         raise _problem(422, "not_a_pdf", str(error)) from error
     finally:
         temp.unlink(missing_ok=True)
     return _imported(result, response)
+
+
+def _import_file(data_dir: Path, path: Path, filename: str) -> ImportResult:
+    conn = connect(database_path(data_dir))
+    try:
+        return import_local_pdf(Library(conn, data_dir), path, filename)
+    finally:
+        conn.close()
 
 
 @router.get(
@@ -533,6 +579,7 @@ def arxiv_search(
                 primary_category=e.primary_category,
                 abs_url=e.abs_url,
                 in_library=duplicate[0] if duplicate else None,
+                in_library_has_pdf=_has_pdf(library, duplicate[0] if duplicate else None),
             )
         )
     return ArxivSearchResponse(results=results, total=total)
@@ -593,6 +640,7 @@ def ntrs_search(
                 has_fulltext=r.fulltext_url is not None,
                 copyright=r.copyright,
                 in_library=duplicate[0] if duplicate else None,
+                in_library_has_pdf=_has_pdf(library, duplicate[0] if duplicate else None),
             )
         )
     return NtrsSearchResponse(results=results, total=total)

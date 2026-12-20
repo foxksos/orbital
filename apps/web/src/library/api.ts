@@ -1,7 +1,7 @@
 /** The library's API calls and their TanStack Query hooks. */
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -55,17 +55,20 @@ export function exportHref(p: SearchParams): string {
   return `/api/v1/library/export.bib${query ? `?${query}` : ""}`;
 }
 
-export function useLibrarySearch(params: SearchParams, limit: number) {
-  return useQuery({
-    queryKey: ["library", "search", params, limit],
+/** Results a page at a time (the API serves at most 100 per request). */
+export function useLibrarySearch(params: SearchParams, pageSize: number) {
+  return useInfiniteQuery({
+    queryKey: ["library", "search", params, pageSize],
     placeholderData: keepPreviousData,
-    queryFn: async () => {
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
       const { data, error } = await createApiClient().GET("/v1/library/papers", {
-        params: { query: { ...queryOf(params), limit } },
+        params: { query: { ...queryOf(params), limit: pageSize, offset: pageParam } },
       });
       if (!data) throw new LibraryError(problemMessage(error, "The search failed."));
       return data;
     },
+    getNextPageParam: (last) => (last.offset + last.papers.length < last.total ? last.offset + last.papers.length : undefined),
   });
 }
 

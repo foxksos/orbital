@@ -394,6 +394,12 @@ export interface components {
              * @description The paper's id if it is already here.
              */
             in_library: number | null;
+            /**
+             * In Library Has Pdf
+             * @description Whether the paper already here has its PDF (else importing adds it).
+             * @default false
+             */
+            in_library_has_pdf?: boolean;
         };
         /** ArxivImport */
         ArxivImport: {
@@ -848,6 +854,11 @@ export interface components {
             copyright: string;
             /** In Library */
             in_library: number | null;
+            /**
+             * In Library Has Pdf
+             * @default false
+             */
+            in_library_has_pdf?: boolean;
         };
         /** NtrsImport */
         NtrsImport: {

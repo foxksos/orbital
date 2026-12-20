@@ -78,7 +78,9 @@ function SourceSearch({ kind, record }: { kind: "arxiv" | "ntrs"; record: Record
   const [pending, setPending] = useState<string | null>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setQuery(draft.trim());
+    // The same words again (after a refusal or a failure): ask again.
+    if (draft.trim() === query) void search.refetch();
+    else setQuery(draft.trim());
   };
   const add = async (id: string, title: string) => {
     setPending(id);
@@ -140,8 +142,12 @@ function SourceSearch({ kind, record }: { kind: "arxiv" | "ntrs"; record: Record
                     </p>
                     {r.abstract && <p className={styles.candidateAbstract}>{r.abstract}</p>}
                   </div>
-                  {r.in_library !== null ? (
+                  {r.in_library !== null && (r.in_library_has_pdf || !withPdf || ("has_pdf" in r && !r.has_pdf)) ? (
                     <span className={styles.flag}>In library</span>
+                  ) : r.in_library !== null ? (
+                    <button type="button" className={styles.secondary} disabled={pending !== null} onClick={() => void add(id, r.title)}>
+                      {pending === id ? "Adding…" : "Add PDF"}
+                    </button>
                   ) : (
                     <button type="button" className={styles.secondary} disabled={pending !== null} onClick={() => void add(id, r.title)}>
                       {pending === id ? "Adding…" : "Add"}

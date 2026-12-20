@@ -105,6 +105,23 @@ MIGRATIONS: Final[tuple[str, ...]] = (
         tokenize = 'porter unicode61 remove_diacritics 2'
     );
     """,
+    # 3: the source's document type (NTRS: "Journal Article", "Conference
+    # Paper", ...), for citations; and the words of the library as written,
+    # not stemmed, to complete a word still being typed (the search index
+    # holds Porter stems, and "optimi" is not a prefix of "optim"). The word
+    # list is insert-only: words of a removed paper linger, which can only add
+    # completions that match nothing.
+    """
+    ALTER TABLE papers ADD COLUMN doc_type TEXT;
+    CREATE VIRTUAL TABLE search_words USING fts5(
+        words, content = '', tokenize = 'unicode61 remove_diacritics 2'
+    );
+    CREATE VIRTUAL TABLE search_words_vocab USING fts5vocab(search_words, 'row');
+    INSERT INTO search_words (words)
+        SELECT coalesce(title, '') || ' ' || coalesce(authors, '') || ' '
+            || coalesce(abstract, '') || ' ' || coalesce(body, '') || ' ' || coalesce(notes, '')
+        FROM papers_fts;
+    """,
 )
 
 

@@ -166,6 +166,9 @@ shown with the paper.
 docker compose up --build
 ```
 
+Then open http://localhost:3000. The stack listens on this machine only, and
+the API has no port of its own: the web app reaches it inside the stack.
+
 ## Checks
 
 These are the same checks CI runs:

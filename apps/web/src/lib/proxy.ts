@@ -7,7 +7,13 @@
 /** First path segments the proxy forwards; anything else is a 404. */
 const ALLOWED_ROOTS = new Set(["health", "v1"]);
 
-export const FORWARDED_REQUEST_HEADERS = ["accept", "content-type", "last-event-id"] as const;
+export const FORWARDED_REQUEST_HEADERS = [
+  "accept",
+  "content-type",
+  "last-event-id",
+  // The API refuses what a browser sends on behalf of another site.
+  "sec-fetch-site",
+] as const;
 export const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
   "cache-control",

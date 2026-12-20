@@ -3,7 +3,9 @@
 Every network request goes through the ``Downloader``, so each source's rules
 apply, and every paper records the download its metadata came from
 (``fetch_id``). A paper already in the library is found, not added again:
-the importers check identifiers before downloading anything.
+the importers check identifiers before downloading anything. A paper that
+is here without its PDF gets the PDF when it is imported again with one (or
+its PDF is uploaded).
 
 Licensing: arXiv PDFs are kept for personal research use (arXiv's terms);
 each NTRS paper stores its copyright determination; a PDF from this computer
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from orbital.ingest import Downloader
+from orbital.ingest import Downloader, FetchFailed
 from orbital.library.pdf import extract_pdf
 from orbital.library.sources import (
     ArxivEntry,
@@ -58,6 +60,42 @@ def _existing(error: DuplicatePaper) -> ImportResult:
     return ImportResult(error.existing_id, False, str(error))
 
 
+def _failure(error: FetchFailed) -> str:
+    return f"HTTP {error.http_status}" if error.http_status else "network error"
+
+
+def _without_pdf(library: Library, paper_id: int) -> bool:
+    paper = library.get(paper_id)
+    return paper is not None and paper.pdf_path is None
+
+
+def _attach(
+    library: Library, paper_id: int, pdf_path: str, sha256: str, pdf: Path, title: str
+) -> ImportResult:
+    """Give the paper already here (without a PDF) this PDF and its text."""
+    info = extract_pdf(pdf, title)
+    current = library.get(paper_id)
+    use_text = info.status == "extracted" and (
+        current is None or current.text_status != "extracted"
+    )
+    try:
+        library.attach_pdf(
+            paper_id,
+            pdf_path=pdf_path,
+            pdf_sha256=sha256,
+            pages=info.pages,
+            text_status=info.status,
+            text_source="pdf" if use_text else None,
+            body=info.text if use_text else None,
+            license=info.license,
+        )
+    except DuplicatePaper as error:
+        return _existing(error)
+    return ImportResult(
+        paper_id, False, f"already in the library: its PDF was added ({_pages(info.pages)})"
+    )
+
+
 # ---------------------------------------------------------------- this computer
 
 
@@ -84,6 +122,19 @@ def import_local_pdf(library: Library, source: Path, filename: str) -> ImportRes
 
     stem = Path(filename).stem.replace("_", " ").strip() or "Untitled"
     info = extract_pdf(target, stem)
+    doi, arxiv = info.doi, info.arxiv_id
+    set_aside: list[str] = []
+    while (match := library.find_duplicate(doi=doi, arxiv_id=arxiv)) is not None:
+        existing_id, field_name = match
+        if _without_pdf(library, existing_id):
+            return _attach(library, existing_id, relative, digest, target, stem)
+        from_text = info.doi_from_text if field_name == "doi" else info.arxiv_id_from_text
+        if not from_text:  # the PDF's own metadata names a paper already here
+            target.unlink(missing_ok=True)
+            return _existing(DuplicatePaper(existing_id, field_name))
+        # An id read from the page is not reason enough to refuse the file.
+        set_aside.append(f"its {field_name} is paper {existing_id}'s, so it was left out")
+        doi, arxiv = (None, arxiv) if field_name == "doi" else (doi, None)
     try:
         paper_id = library.add(
             PaperInput(
@@ -91,9 +142,9 @@ def import_local_pdf(library: Library, source: Path, filename: str) -> ImportRes
                 source="local",
                 authors=info.authors,
                 year=info.year,
-                doi=info.doi,
-                arxiv_id=info.arxiv_id,
-                source_url=f"https://arxiv.org/abs/{info.arxiv_id}" if info.arxiv_id else None,
+                doi=doi,
+                arxiv_id=arxiv,
+                source_url=f"https://arxiv.org/abs/{arxiv}" if arxiv else None,
                 pdf_path=relative,
                 pdf_sha256=digest,
                 pages=info.pages,
@@ -111,7 +162,7 @@ def import_local_pdf(library: Library, source: Path, filename: str) -> ImportRes
         "no_text_layer": "no text layer (a scan?): searchable by its metadata only",
         "failed": "the PDF could not be read: searchable by its file name only",
     }[info.status]
-    return ImportResult(paper_id, True, f"added: {note}")
+    return ImportResult(paper_id, True, "; ".join([f"added: {note}", *set_aside]))
 
 
 # ---------------------------------------------------------------- arXiv
@@ -131,6 +182,10 @@ def import_arxiv(
     if paper_id is None:
         raise ValueError(f"not an arXiv id: {raw_id!r}")
     duplicate = library.find_duplicate(arxiv_id=paper_id)
+    if duplicate and with_pdf and _without_pdf(library, duplicate[0]):
+        pdf = downloader.fetch("arxiv", f"https://arxiv.org/pdf/{paper_id}")
+        relative = pdf.path.relative_to(library.data_dir).as_posix()
+        return _attach(library, duplicate[0], relative, pdf.sha256, pdf.path, paper_id)
     if duplicate:
         return _existing(DuplicatePaper(*duplicate))
 
@@ -192,31 +247,51 @@ def import_ntrs(
 ) -> ImportResult:
     ntrs_id = ntrs_id.strip()
     duplicate = library.find_duplicate(ntrs_id=ntrs_id)
-    if duplicate:
+    if duplicate and not (with_pdf and _without_pdf(library, duplicate[0])):
         return _existing(DuplicatePaper(*duplicate))
 
     meta = downloader.fetch("ntrs", ntrs_record_url(ntrs_id))
     record = parse_ntrs_citation(meta.read_bytes())
+    missing: list[str] = []
+
+    if duplicate:  # here without its PDF: add the PDF, if NTRS has one
+        if record.pdf_url is None:
+            return ImportResult(duplicate[0], False, "already in the library; NTRS has no PDF")
+        try:
+            pdf = downloader.fetch("ntrs", record.pdf_url)
+        except FetchFailed as error:
+            message = f"already in the library; its PDF could not be downloaded ({_failure(error)})"
+            return ImportResult(duplicate[0], False, message)
+        relative = pdf.path.relative_to(library.data_dir).as_posix()
+        return _attach(library, duplicate[0], relative, pdf.sha256, pdf.path, record.title)
 
     body, status, source_kind = record.abstract, "no_text", None
     if record.fulltext_url:
         # NTRS publishes the full text, OCR'd for scanned reports.
-        raw = downloader.fetch("ntrs", record.fulltext_url).read_bytes()
-        decoded = raw.decode("utf-8", errors="replace").strip()
-        if decoded:
-            body, status, source_kind = decoded, "extracted", "ntrs_fulltext"
+        try:
+            raw = downloader.fetch("ntrs", record.fulltext_url).read_bytes()
+        except FetchFailed as error:
+            missing.append(f"the full text ({_failure(error)})")
+        else:
+            decoded = raw.decode("utf-8", errors="replace").strip()
+            if decoded:
+                body, status, source_kind = decoded, "extracted", "ntrs_fulltext"
     pdf_path = pdf_sha256 = None
     pages = None
     if with_pdf and record.pdf_url:
-        pdf = downloader.fetch("ntrs", record.pdf_url)
-        pdf_path = pdf.path.relative_to(library.data_dir).as_posix()
-        pdf_sha256 = pdf.sha256
-        info = extract_pdf(pdf.path, record.title)
-        pages = info.pages
-        if status != "extracted":
-            status = info.status
-            if info.status == "extracted":
-                body, source_kind = info.text, "pdf"
+        try:
+            pdf = downloader.fetch("ntrs", record.pdf_url)
+        except FetchFailed as error:
+            missing.append(f"the PDF ({_failure(error)})")
+        else:
+            pdf_path = pdf.path.relative_to(library.data_dir).as_posix()
+            pdf_sha256 = pdf.sha256
+            info = extract_pdf(pdf.path, record.title)
+            pages = info.pages
+            if status != "extracted":
+                status = info.status
+                if info.status == "extracted":
+                    body, source_kind = info.text, "pdf"
     try:
         new_id = library.add(
             PaperInput(
@@ -239,6 +314,7 @@ def import_ntrs(
                 copyright=record.copyright,
                 license="Cite NASA STI Compliance and Distribution Services as the source.",
                 fetch_id=meta.fetch_id,
+                doc_type=record.sti_type,
             ),
             body,
         )
@@ -246,4 +322,5 @@ def import_ntrs(
         return _existing(error)
     what = "with its PDF" if pdf_path else "without a PDF"
     full = " and full text" if source_kind == "ntrs_fulltext" else ""
-    return ImportResult(new_id, True, f"added from NASA NTRS{full}, {what}")
+    gaps = f"; {' and '.join(missing)} could not be downloaded" if missing else ""
+    return ImportResult(new_id, True, f"added from NASA NTRS{full}, {what}{gaps}")

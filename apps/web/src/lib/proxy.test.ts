@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FORWARDED_RESPONSE_HEADERS, apiBaseUrl, hasRequestBody, pickHeaders, upstreamUrl } from "./proxy";
+import {
+  FORWARDED_REQUEST_HEADERS,
+  FORWARDED_RESPONSE_HEADERS,
+  apiBaseUrl,
+  hasRequestBody,
+  pickHeaders,
+  upstreamUrl,
+} from "./proxy";
 
 describe("upstreamUrl", () => {
   const base = "http://api:8000";
@@ -48,6 +55,14 @@ describe("request bodies", () => {
   it("are streamed only for methods that carry one", () => {
     expect(["POST", "PUT", "PATCH", "patch"].map(hasRequestBody)).toEqual([true, true, true, true]);
     expect(["GET", "HEAD", "DELETE", "OPTIONS"].map(hasRequestBody)).toEqual([false, false, false, false]);
+  });
+});
+
+describe("forwarded request headers", () => {
+  it("tell the API whether the browser's request came from another site", () => {
+    const picked = pickHeaders(new Headers({ "sec-fetch-site": "cross-site", cookie: "x=1" }), FORWARDED_REQUEST_HEADERS);
+    expect(picked.get("sec-fetch-site")).toBe("cross-site");
+    expect(picked.get("cookie")).toBeNull();
   });
 });
 

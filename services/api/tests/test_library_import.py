@@ -356,3 +356,118 @@ def test_import_from_ntrs_metadata_only(env: tuple[Library, Downloader], routes:
     assert "(NTRS: OTHER)" in paper.copyright
     again = import_ntrs(library, downloader, "19920064136")
     assert not again.created
+
+
+def test_arxiv_queries_drop_common_words_outside_phrases() -> None:
+    assert arxiv_search_url("hohmann and transfer") == arxiv_search_url("hohmann transfer")
+    assert "all%3A%22guidance%20and%20control%22" in arxiv_search_url('"guidance and control"')
+    with pytest.raises(ValueError, match="other than common words"):
+        arxiv_search_url("the of and")
+
+
+def test_ntrs_markup_becomes_text() -> None:
+    record = json.loads(NTRS_CITATION)
+    record["title"] = "A Search for Low <img src='delta.gif'>V Earth-to-Moon Trajectories"
+    record["abstract"] = "H<sub>2</sub>O &amp; a < b"
+    parsed = parse_ntrs_citation(json.dumps(record).encode())
+    assert parsed.title == "A Search for Low \u0394V Earth-to-Moon Trajectories"
+    assert parsed.abstract == "H2O & a < b"
+
+
+@pytest.mark.parametrize("with_pdf", [True, False])
+def test_an_ntrs_record_with_dead_file_links_is_still_added(
+    env: tuple[Library, Downloader], routes: Routes, with_pdf: bool
+) -> None:
+    library, downloader = env
+    record = json.loads(NTRS_SEARCH)["results"][0]  # 19650002270, with downloads
+    base = "https://ntrs.nasa.gov/api/citations/19650002270"
+    routes.add(base, json.dumps(record).encode(), "application/json")
+    routes.add(f"{base}/downloads/", b"<Error>NoSuchKey</Error>", "application/xml", status=404)
+    result = import_ntrs(library, downloader, "19650002270", with_pdf=with_pdf)
+    assert result.created
+    missing = "the full text (HTTP 404) and the PDF (HTTP 404)" if with_pdf else "the full text"
+    assert missing in result.message
+    paper = library.get(result.paper_id)
+    assert paper is not None
+    assert (paper.pdf_path, paper.text_status) == (None, "no_text")
+
+
+def test_importing_again_with_the_pdf_adds_it(
+    env: tuple[Library, Downloader], routes: Routes, tmp_path: Path
+) -> None:
+    library, downloader = env
+    routes.add(
+        "https://export.arxiv.org/api/query?id_list=2508.03466", ARXIV_FEED, "application/atom+xml"
+    )
+    first = import_arxiv(library, downloader, "2508.03466", with_pdf=False)
+    library.update(first.paper_id, tags=["keep"], notes="my notes")
+    routes.add(
+        "https://arxiv.org/pdf/2508.03466", pdf_bytes(tmp_path, "Genetic search"), "application/pdf"
+    )
+    again = import_arxiv(library, downloader, "2508.03466")
+    assert (again.paper_id, again.created) == (first.paper_id, False)
+    assert "its PDF was added" in again.message
+    paper = library.get(first.paper_id)
+    assert paper is not None
+    assert paper.pdf_path is not None
+    assert (paper.tags, paper.notes, paper.text_status) == (["keep"], "my notes", "extracted")
+
+
+def test_an_ntrs_paper_gets_its_pdf_later(
+    env: tuple[Library, Downloader], routes: Routes, tmp_path: Path
+) -> None:
+    library, downloader = env
+    record = json.loads(NTRS_SEARCH)["results"][0]
+    base = "https://ntrs.nasa.gov/api/citations/19650002270"
+    routes.add(base, json.dumps(record).encode(), "application/json")
+    routes.add(f"{base}/downloads/19650002270.txt", b"LUNAR LANDING", "text/plain")
+    routes.add(
+        f"{base}/downloads/19650002270.pdf", pdf_bytes(tmp_path, "Landing"), "application/pdf"
+    )
+    first = import_ntrs(library, downloader, "19650002270", with_pdf=False)
+    again = import_ntrs(library, downloader, "19650002270")
+    assert (again.paper_id, again.created) == (first.paper_id, False)
+    paper = library.get(first.paper_id)
+    assert paper is not None
+    assert paper.pdf_path is not None
+    assert paper.text_source == "ntrs_fulltext"  # NASA's text stays the indexed one
+
+
+def test_an_uploaded_pdf_completes_a_paper_without_one(
+    env: tuple[Library, Downloader], routes: Routes, tmp_path: Path
+) -> None:
+    library, downloader = env
+    routes.add(
+        "https://export.arxiv.org/api/query?id_list=2508.03466", ARXIV_FEED, "application/atom+xml"
+    )
+    first = import_arxiv(library, downloader, "2508.03466", with_pdf=False)
+    pages = paper_pages("Genetic")
+    pages[0].insert(0, "arXiv:2508.03466v1  [astro-ph.EP]  5 Aug 2025")
+    upload = make_pdf(tmp_path / "2508.03466v1.pdf", pages)
+    result = import_local_pdf(library, upload, "2508.03466v1.pdf")
+    assert (result.paper_id, result.created) == (first.paper_id, False)
+    paper = library.get(first.paper_id)
+    assert paper is not None
+    assert paper.pdf_path is not None
+    assert (tmp_path / paper.pdf_path).exists()
+
+
+def test_an_id_read_from_the_page_never_refuses_an_upload(
+    env: tuple[Library, Downloader], tmp_path: Path
+) -> None:
+    library, _ = env
+    original = make_pdf(
+        tmp_path / "a.pdf", paper_pages("Original Paper"), {"/DOI": "10.2514/1.G001234"}
+    )
+    first = import_local_pdf(library, original, "a.pdf")
+    pages = paper_pages("A Reply to the Original Paper")
+    pages[0].insert(1, "DOI: 10.2514/1.G001234")  # the page names the other paper's DOI
+    reply = import_local_pdf(library, make_pdf(tmp_path / "b.pdf", pages), "b.pdf")
+    assert reply.created
+    assert reply.paper_id != first.paper_id
+    assert f"its doi is paper {first.paper_id}'s, so it was left out" in reply.message
+    stored = library.get(reply.paper_id)
+    assert stored is not None
+    assert stored.doi is None
+    assert stored.pdf_path is not None
+    assert (tmp_path / stored.pdf_path).exists()

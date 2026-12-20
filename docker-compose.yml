@@ -10,8 +10,8 @@ services:
     volumes:
       # The database, downloads and papers survive rebuilds.
       - orbital-data:/data
-    ports:
-      - "8000:8000"
+    # No published port: the web container reaches the API as api:8000, and
+    # the library's API (papers, PDFs, edits) is for this machine's user only.
 
   web:
     build:
@@ -20,7 +20,8 @@ services:
     environment:
       ORBITAL_API_URL: http://api:8000
     ports:
-      - "3000:3000"
+      # This machine only: the /api proxy forwards to the library's API.
+      - "127.0.0.1:3000:3000"
     depends_on:
       api:
         condition: service_healthy

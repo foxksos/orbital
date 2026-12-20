@@ -59,7 +59,6 @@ function ResultItem({ paper, selected, onSelect }: { paper: PaperSummary; select
 /** /library: search the papers, read and annotate one, add more. */
 export default function LibraryView() {
   const [params, setParams] = useState<SearchParams>(EMPTY_SEARCH);
-  const [limit, setLimit] = useState(PAGE);
   // A link can open a paper: /library?paper=12 (this component runs in the browser only).
   const [selected, setSelected] = useState<number | null>(() => {
     const requested = Number(new URLSearchParams(window.location.search).get("paper"));
@@ -67,7 +66,9 @@ export default function LibraryView() {
   });
   const [adding, setAdding] = useState(false);
   const settled = useDebounced(params, 250);
-  const search = useLibrarySearch(settled, limit);
+  const search = useLibrarySearch(settled, PAGE);
+  const found = search.data?.pages.flatMap((page) => page.papers) ?? [];
+  const total = search.data?.pages[0]?.total ?? 0;
   const stats = useLibraryStats();
   const health = useHealth();
 
@@ -80,7 +81,6 @@ export default function LibraryView() {
 
   const set = <K extends keyof SearchParams>(key: K, value: SearchParams[K]) => {
     setParams((p) => ({ ...p, [key]: value }));
-    setLimit(PAGE);
   };
 
   if (stats.isError) {
@@ -202,17 +202,22 @@ export default function LibraryView() {
             {search.data && (
               <>
                 <p className={styles.meta} aria-live="polite" data-testid="result-count">
-                  {search.data.total === 0
+                  {total === 0
                     ? "No papers match."
-                    : `${search.data.total} paper${search.data.total === 1 ? "" : "s"}${settled.q ? ", best matches first" : ", newest first"}`}
+                    : `${total} paper${total === 1 ? "" : "s"}${settled.q ? ", best matches first" : ", newest first"}`}
                 </p>
                 <ol className={styles.results}>
-                  {search.data.papers.map((p) => (
+                  {found.map((p) => (
                     <ResultItem key={p.id} paper={p} selected={p.id === selected} onSelect={() => setSelected(p.id)} />
                   ))}
                 </ol>
-                {search.data.total > search.data.papers.length && (
-                  <button type="button" className={styles.secondary} onClick={() => setLimit((l) => l + PAGE)}>
+                {search.hasNextPage && (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    disabled={search.isFetchingNextPage}
+                    onClick={() => void search.fetchNextPage()}
+                  >
                     Show more
                   </button>
                 )}
@@ -221,7 +226,8 @@ export default function LibraryView() {
           </>
         )}
       </section>
-      {selected !== null && <PaperDetail id={selected} onClose={() => setSelected(null)} />}
+      {/* Keyed: an edit form never carries one paper's values over to another. */}
+      {selected !== null && <PaperDetail key={selected} id={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

@@ -209,6 +209,64 @@ def test_ntrs_import_follows_its_redirects(api: TestClient, routes: Routes, tmp_
     )
 
 
+def test_requests_from_other_sites_are_refused(
+    api: TestClient, routes: Routes, tmp_path: Path
+) -> None:
+    pdf = make_pdf(tmp_path / "x.pdf", paper_pages("Planted from elsewhere"))
+    for headers in ({"sec-fetch-site": "cross-site"}, {"origin": "https://evil.example"}):
+        planted = api.post(
+            "/v1/library/import/pdf?filename=x.pdf",
+            content=pdf.read_bytes(),
+            headers={"content-type": "application/pdf", **headers},
+        )
+        assert planted.status_code == 403
+        assert planted.json()["detail"][0]["type"] == "cross_site"
+        search = api.get("/v1/library/arxiv/search", params={"q": "orbits"}, headers=headers)
+        assert search.status_code == 403
+    assert routes.requested == []  # nothing was downloaded
+    own = {"sec-fetch-site": "same-origin", "origin": "http://testserver"}
+    assert api.get("/v1/library/stats", headers=own).status_code == 200
+
+
+def test_uploads_must_be_sent_as_pdf(api: TestClient, tmp_path: Path) -> None:
+    pdf = make_pdf(tmp_path / "x.pdf", paper_pages("Sent as text"))
+    response = api.post(
+        "/v1/library/import/pdf?filename=x.pdf",
+        content=pdf.read_bytes(),
+        headers={"content-type": "text/plain"},
+    )
+    assert response.status_code == 415
+    assert api.get("/v1/library/stats").json()["total"] == 0
+
+
+def test_doi_edits_are_normalized_and_kept_unique(api: TestClient, tmp_path: Path) -> None:
+    first = upload(api, make_pdf(tmp_path / "a.pdf", paper_pages("First Study"))).json()
+    second = upload(api, make_pdf(tmp_path / "b.pdf", paper_pages("Second Study"))).json()
+    url = f"/v1/library/papers/{first['paper_id']}"
+    edited = api.patch(url, json={"doi": "https://doi.org/10.2514/1.G001234"})
+    assert edited.status_code == 200
+    assert edited.json()["doi"] == "10.2514/1.g001234"
+    assert edited.json()["doi_url"] == "https://doi.org/10.2514/1.g001234"
+    clash = api.patch(f"/v1/library/papers/{second['paper_id']}", json={"doi": "10.2514/1.G001234"})
+    assert clash.status_code == 409
+    assert clash.json()["detail"][0]["type"] == "duplicate_doi"
+    assert api.patch(url, json={"doi": "not a doi"}).status_code == 422
+    assert api.patch(url, json={"doi": ""}).json()["doi"] is None
+
+
+def test_search_results_say_whether_the_paper_here_has_its_pdf(
+    api: TestClient, routes: Routes
+) -> None:
+    routes.add(
+        "https://export.arxiv.org/api/query?search_query=", ARXIV_FEED, "application/atom+xml"
+    )
+    routes.add("https://export.arxiv.org/api/query?id_list=", ARXIV_FEED, "application/atom+xml")
+    api.post("/v1/library/import/arxiv", json={"arxiv_id": "2508.03466", "with_pdf": False})
+    (result,) = api.get("/v1/library/arxiv/search", params={"q": "genetic"}).json()["results"]
+    assert result["in_library"] is not None
+    assert result["in_library_has_pdf"] is False
+
+
 # ---------------------------------------------------------------- the orbital command
 
 
