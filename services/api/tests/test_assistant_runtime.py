@@ -7,6 +7,7 @@ import json
 from dataclasses import replace
 from typing import Any
 
+import anthropic
 import pytest
 from fake_claude import FakeClaude, Reply, fallback, text, thinking, tool_use
 
@@ -409,6 +410,35 @@ def test_a_conversation_can_ask_several_questions_with_default_budgets() -> None
     turns, session, _ = run_turns(FakeClaude(*replies), *[(f"Q{n}", None) for n in range(5)])
     assert [events[-1].name for events in turns] == ["done"] * 5
     assert session.cost_usd < AssistantSettings().session_budget_usd
+
+
+def no_credentials_client(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> anthropic.AsyncAnthropic:
+    """A client with no credential anywhere, aimed at a dead address."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    return anthropic.AsyncAnthropic(base_url="http://127.0.0.1:9", max_retries=0)
+
+
+def test_missing_credentials_are_reported_as_not_configured(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """The SDK raises a plain TypeError before sending; it must not read as an
+    unexplained internal error (it did, in the first live eval run)."""
+    client = no_credentials_client(monkeypatch, tmp_path)
+
+    async def go() -> list[Event]:
+        settings = AssistantSettings()
+        store = SessionStore(settings)
+        runtime = ClaudeRuntime(client, await load_catalog(), store, settings)
+        return [e async for e in runtime.run_turn(store.create(), "Hi", None)]
+
+    (event,) = asyncio.run(go())
+    assert event.name == "error"
+    assert event.data["code"] == "not_configured"
+    assert "ANTHROPIC_API_KEY" in event.data["message"]
 
 
 # ---------------------------------------------------------------- fallbacks

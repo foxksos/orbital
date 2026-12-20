@@ -6,10 +6,11 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import anthropic
 import pytest
 from fake_claude import FakeClaude, Reply, text, tool_use
 from grading import Case, EvalSet, Transcript, grade, quoted_numbers, summarize, traces
-from run_eval import QUESTIONS, report, run_case, run_live, view_text
+from run_eval import QUESTIONS, PreflightError, preflight, report, run_case, run_live, view_text
 
 from orbital.assistant.runtime import ClaudeRuntime
 from orbital.assistant.sessions import Session, SessionStore
@@ -201,6 +202,7 @@ def test_live_runner_respects_small_budget_and_reports_skips(
     assert result.estimated_spend_usd <= 0.00001
     assert result.skipped.keys() == {"one", "two"}
     assert list(result) == []  # skipped by the budget, so not graded
+    assert fake.model_lookups == ["claude-opus-5-5"]  # the free preflight call
     assert fake.requests == []
     assert (
         report(
@@ -246,6 +248,43 @@ def test_live_runner_never_exceeds_max_cost_once_requests_run() -> None:
     assert result.skipped
     assert len(result) + len(result.skipped) == len(cases)
     assert all(record["events"][-1][0] == "done" for record in result)
+
+
+def test_preflight_names_missing_credentials(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    client = anthropic.AsyncAnthropic(base_url="http://127.0.0.1:9", max_retries=0)
+    with pytest.raises(PreflightError, match="ANTHROPIC_API_KEY"):
+        asyncio.run(preflight(client, "claude-opus-5-5"))
+
+
+def test_a_missing_sign_in_profile_stops_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_PROFILE", "no-such-profile")
+    with pytest.raises(PreflightError, match="no usable Anthropic credentials"):
+        asyncio.run(run_live([_case(id="one")], 1, 5.0))
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        ((401, "authentication_error"), "rejected the credentials"),
+        ((404, "not_found_error"), "no access to the model claude-opus-5-5"),
+    ],
+)
+def test_preflight_stops_the_run_before_any_question(error: tuple[int, str], message: str) -> None:
+    fake = FakeClaude(model_lookup_error=error)
+    with pytest.raises(PreflightError, match=message):
+        asyncio.run(run_live([_case(id="one")], 1, 5.0, client=fake.client()))
+    assert fake.model_lookups == ["claude-opus-5-5"]
+    assert fake.requests == []
 
 
 def test_live_runner_times_out_case_and_finishes_its_session(

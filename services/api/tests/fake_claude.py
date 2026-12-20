@@ -114,11 +114,20 @@ def _events(reply: Reply) -> list[dict[str, Any]]:
 
 
 class FakeClaude:
-    def __init__(self, *replies: Reply, repeat_last: bool = False) -> None:
+    def __init__(
+        self,
+        *replies: Reply,
+        repeat_last: bool = False,
+        model_lookup_error: tuple[int, str] | None = None,
+    ) -> None:
         self._replies = deque(replies)
         self._repeat_last = repeat_last
+        self._model_lookup_error = model_lookup_error
+        #: Messages API request bodies, in order.
         self.requests: list[dict[str, Any]] = []
         self.headers: list[dict[str, str]] = []
+        #: Model ids looked up through the (free) Models API.
+        self.model_lookups: list[str] = []
 
     def add(self, *replies: Reply) -> None:
         self._replies.extend(replies)
@@ -134,6 +143,24 @@ class FakeClaude:
         )
 
     async def _handle(self, request: httpx2.Request) -> httpx2.Response:
+        if request.method == "GET" and request.url.path.startswith("/v1/models/"):
+            model_id = request.url.path.rsplit("/", 1)[-1]
+            self.model_lookups.append(model_id)
+            if self._model_lookup_error is not None:
+                status, kind = self._model_lookup_error
+                return httpx2.Response(
+                    status, json={"type": "error", "error": {"type": kind, "message": "scripted"}}
+                )
+            return httpx2.Response(
+                200,
+                json={
+                    "type": "model",
+                    "id": model_id,
+                    "display_name": "Scripted model",
+                    "created_at": "2026-11-01T00:00:00Z",
+                    "lifecycle": "active",
+                },
+            )
         self.requests.append(json.loads(request.content))
         self.headers.append(dict(request.headers))
         if not self._replies:

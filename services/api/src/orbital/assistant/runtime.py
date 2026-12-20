@@ -162,6 +162,23 @@ def strict_input(raw: str | None, parsed: Any) -> Any:
         return INVALID_INPUT
 
 
+MISSING_CREDENTIALS: Final = (
+    "No Anthropic credentials were found on the server: set ANTHROPIC_API_KEY, or sign in "
+    "with `ant auth login`, and restart it."
+)
+
+
+def missing_credentials(error: BaseException) -> bool:
+    """The SDK found no usable credential.
+
+    With none at all it raises a plain ``TypeError`` before sending; a sign-in
+    profile that is missing or unreadable raises ``CredentialsError``.
+    """
+    if isinstance(error, anthropic.CredentialsError):
+        return True
+    return isinstance(error, TypeError) and "Could not resolve authentication method" in str(error)
+
+
 def api_error(error: anthropic.APIError) -> TurnError:
     if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
         return TurnError("not_configured", "The server's Anthropic credentials were rejected.")
@@ -240,9 +257,13 @@ class ClaudeRuntime:
             logger.warning("Claude API error: %s", error)
             failure = api_error(error)
             yield Event("error", {"code": failure.code, "message": failure.message})
-        except Exception:
-            logger.exception("assistant turn failed")
-            yield Event("error", {"code": "internal_error", "message": "The assistant failed."})
+        except Exception as error:
+            if missing_credentials(error):
+                logger.error("no Anthropic credentials: %s", error)
+                yield Event("error", {"code": "not_configured", "message": MISSING_CREDENTIALS})
+            else:
+                logger.exception("assistant turn failed")
+                yield Event("error", {"code": "internal_error", "message": "The assistant failed."})
         finally:
             if not turn.committed:
                 del session.messages[turn.snapshot :]

@@ -6,7 +6,8 @@
 
 A live run sends each question through the same loop the app uses
 (``ClaudeRuntime``: same prompt, tools, model and settings) and needs Anthropic
-credentials (``ant auth login`` or ``ANTHROPIC_API_KEY``). ``--max-cost`` is a
+credentials (``ant auth login`` or ``ANTHROPIC_API_KEY``), which a free Models API
+call checks before the first question (exit code 2 if they are missing). ``--max-cost`` is a
 hard ceiling on estimated spend at list prices, not the actual bill: each
 request reserves its worst-case estimate before sending. A run can stop early
 and list the cases it skipped. Transcripts and grades go to ``evals/results/``
@@ -27,10 +28,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import anthropic
 from anthropic import AsyncAnthropic
 from grading import Case, EvalSet, Transcript, grade, summarize
 
-from orbital.assistant.runtime import ClaudeRuntime
+from orbital.assistant.runtime import ClaudeRuntime, missing_credentials
 from orbital.assistant.sessions import Session, SessionStore
 from orbital.assistant.settings import AssistantSettings
 from orbital.assistant.tools import load_catalog
@@ -95,6 +97,39 @@ async def run_case(
     }
 
 
+NO_CREDENTIALS = (
+    "no usable Anthropic credentials: ANTHROPIC_API_KEY is not set in this shell (a new "
+    "Codespaces secret needs a restart of the codespace) and there is no working "
+    "`ant auth login` profile"
+)
+
+
+class PreflightError(Exception):
+    """The run cannot start: credentials or model access are missing."""
+
+
+async def preflight(client: AsyncAnthropic, model: str) -> None:
+    """Check credentials and model access with one free Models API call.
+
+    Without it, a run with no credentials fails every question the same way
+    in milliseconds; this stops it before the first question with the cause.
+    """
+    try:
+        await client.models.retrieve(model)
+    except (TypeError, anthropic.CredentialsError) as error:
+        if missing_credentials(error):
+            raise PreflightError(NO_CREDENTIALS + f" ({error})") from error
+        raise
+    except anthropic.AuthenticationError as error:
+        raise PreflightError("the API rejected the credentials (HTTP 401)") from error
+    except anthropic.PermissionDeniedError as error:
+        raise PreflightError("the credentials may not use the API (HTTP 403)") from error
+    except anthropic.NotFoundError as error:
+        raise PreflightError(f"this account has no access to the model {model}") from error
+    except anthropic.APIConnectionError as error:
+        raise PreflightError("could not reach the Claude API") from error
+
+
 class LiveRun(list[dict[str, Any]]):
     """Records from a live run, retaining the runner's additional summary data."""
 
@@ -131,8 +166,14 @@ async def run_live(
         max_concurrent_turns=concurrency,
     )
     store = SessionStore(settings)
-    active_client = client if client is not None else AsyncAnthropic(max_retries=3)
+    if client is None:
+        try:
+            client = AsyncAnthropic(max_retries=3)
+        except anthropic.CredentialsError as error:  # a named profile that is missing
+            raise PreflightError(NO_CREDENTIALS + f" ({error})") from error
+    active_client = client
     async with active_client as api_client:
+        await preflight(api_client, settings.model)
         runtime = ClaudeRuntime(api_client, await load_catalog(), store, settings)
         gate = asyncio.Semaphore(concurrency)
         records: list[dict[str, Any]] = []
@@ -281,14 +322,18 @@ def main() -> int:
         records = [r for r in records if ids is None or r["id"] in ids]
         return report(cases, records, None)
     print(f"running {len(cases)} cases against the Claude API (estimated cap ${args.max_cost:.2f})")
-    result = asyncio.run(
-        run_live(
-            cases,
-            args.concurrency,
-            args.max_cost,
-            case_timeout_s=args.case_timeout,
+    try:
+        result = asyncio.run(
+            run_live(
+                cases,
+                args.concurrency,
+                args.max_cost,
+                case_timeout_s=args.case_timeout,
+            )
         )
-    )
+    except PreflightError as error:
+        print(f"preflight failed: {error}. No questions were run.", file=sys.stderr)
+        return 2
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return report(
         cases,

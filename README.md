@@ -155,7 +155,9 @@ graders run in `pnpm check:api`. A live run calls Claude, costs money
 cd services/api && uv run python evals/run_eval.py --max-cost 5
 ```
 
-`--max-cost` is a hard ceiling on estimated spend at list prices, not the
+Before the first question, the runner checks the credentials and access to
+the model with one free Models API call, and stops with exit code 2 if either
+is missing. `--max-cost` is a hard ceiling on estimated spend at list prices, not the
 actual bill. Each model request reserves its worst-case estimate (about
 $0.90, mostly the 16,000-token output limit) before it is sent, so a run stops
 once the spend plus that reservation would pass the cap, roughly $4 into a $5
