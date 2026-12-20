@@ -125,14 +125,25 @@ def test_reservations_settle_and_release_without_negative_totals() -> None:
     assert s.reserved_today_usd == 0
 
 
-def test_reservation_refuses_session_and_daily_budget_overruns() -> None:
+def test_reservations_bound_the_daily_budget_not_the_conversation() -> None:
     s, _ = store(session_budget_usd=1.0, daily_budget_usd=1.5)
     session = s.create()
     assert s.reserve(session, 0.8)
-    assert not s.reserve(session, 0.3)
+    # Past the conversation's budget but inside the day's: a turn may finish.
+    assert s.reserve(session, 0.3)
 
     other = s.create()
-    assert not s.reserve(other, 0.8)
+    assert not s.reserve(other, 0.8)  # 1.9 would pass the daily budget
+
+
+def test_conversation_budget_is_checked_per_message() -> None:
+    s, _ = store(session_budget_usd=1.0, daily_budget_usd=10.0)
+    session = s.create()
+    assert s.reserve(session, 0.9)
+    s.settle(session, 0.9, 1.0)
+    refusal = s.admit(session)
+    assert refusal is not None
+    assert refusal.code == "session_budget"
 
 
 def test_concurrent_reservations_accumulate_and_rollover_preserves_them() -> None:

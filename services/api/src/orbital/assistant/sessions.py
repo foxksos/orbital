@@ -152,13 +152,18 @@ class SessionStore:
     # ------------------------------------------------------------ spending
 
     def reserve(self, session: Session, amount: float) -> bool:
-        """Reserve estimated request spend before sending it to the model."""
+        """Reserve a request's worst-case estimated spend before it is sent.
+
+        The reservation is a hard check against the **daily** budget only, the
+        limit that bounds spending (the eval sets it to ``--max-cost``). The
+        per-conversation budget is checked once per message in ``admit``:
+        worst-case reservations (about $0.90 a request) against it would refuse
+        a conversation's second question long before it had spent its budget.
+        """
         if amount < 0:
             raise ValueError("reservation amount must not be negative")
         self._roll_day()
         session_reserved = self._reserved_by_session.get(session.id, 0.0)
-        if session.cost_usd + session_reserved + amount > self.settings.session_budget_usd:
-            return False
         if (
             self._spent_today_usd + self._reserved_today_usd + amount
             > self.settings.daily_budget_usd

@@ -386,6 +386,31 @@ def test_failed_turn_after_tool_rounds_restores_the_last_good_state() -> None:
     assert session.last_view == "[view A]"
 
 
+def test_a_conversation_can_ask_several_questions_with_default_budgets() -> None:
+    """Regression: worst-case reservations (about $0.90 a request) once counted
+    against the $1 conversation budget and refused every second question."""
+    usage = {
+        "input_tokens": 400,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 600,
+        "cache_read_input_tokens": 9_000,
+    }
+    replies = []
+    for _ in range(5):
+        replies.append(
+            Reply(
+                [tool_use("t", "hohmann_transfer", HOHMANN)],
+                "tool_use",
+                output_tokens=1_500,
+                usage=dict(usage),
+            )
+        )
+        replies.append(Reply([text("3,892.6 m/s.")], output_tokens=1_500, usage=dict(usage)))
+    turns, session, _ = run_turns(FakeClaude(*replies), *[(f"Q{n}", None) for n in range(5)])
+    assert [events[-1].name for events in turns] == ["done"] * 5
+    assert session.cost_usd < AssistantSettings().session_budget_usd
+
+
 # ---------------------------------------------------------------- fallbacks
 
 

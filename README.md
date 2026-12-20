@@ -156,9 +156,13 @@ cd services/api && uv run python evals/run_eval.py --max-cost 5
 ```
 
 `--max-cost` is a hard ceiling on estimated spend at list prices, not the
-actual bill. Each model request reserves its worst-case estimate before it is
-sent, so the run may stop early and list skipped cases. `--case-timeout`
-limits each question (by default, the assistant's configured turn timeout).
+actual bill. Each model request reserves its worst-case estimate (about
+$0.90, mostly the 16,000-token output limit) before it is sent, so a run stops
+once the spend plus that reservation would pass the cap, roughly $4 into a $5
+run. Questions the budget stops are listed as skipped and left out of the
+grades; re-run them with `--ids`. `--concurrency 1` lets the most questions
+fit. `--case-timeout` limits each question (by default, the assistant's
+configured turn timeout).
 
 ## Dependency upgrades
 

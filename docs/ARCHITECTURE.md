@@ -392,10 +392,14 @@ to (A) later is contained.
   `ORBITAL_ASSISTANT_*` variable): 8 model requests per message, a 240 s
   turn timeout, 4,000-character messages, 6 messages a minute and 40 per
   conversation. Before each model request, its worst-case estimated list-price
-  spend is reserved against the $1 per-conversation and $10-per-day process
-  budgets; actual estimated spend replaces the reservation when a response
-  completes. The eval's `--max-cost` uses the same hard ceiling and can stop
-  early, listing skipped cases. At most 4 turns run at once. The API key stays
+  spend is reserved against the $10-per-day process budget, and the actual
+  estimate replaces the reservation when the response completes, so the
+  day's estimated spend never passes its budget. The $1 per-conversation
+  budget is checked when each message arrives: worst-case reservations of
+  about $0.90 against it would refuse a conversation's second question. The
+  eval's `--max-cost` is the daily budget of its run, so it is the same hard
+  ceiling; a run can stop early and lists the questions it skipped. At most 4
+  turns run at once. The API key stays
   on the server, and no tool touches the filesystem or the network.
   Conversations live in memory only. Until authentication arrives (M6), the
   process-wide limits are the ones that bound spending.

@@ -148,7 +148,6 @@ async def run_live(
                         print(f"  skip {case.id}: {skipped[case.id]}", file=sys.stderr)
                         return
                     record = await run_case(runtime, store, case, case_timeout_s, session)
-                    records.append(record)
                     budget_error = next(
                         (
                             data
@@ -158,9 +157,13 @@ async def run_live(
                         None,
                     )
                     if budget_error is not None:
-                        skipped[case.id] = budget_error["message"]
+                        # Stopped by the budget, not answered badly: listed as
+                        # skipped and left out of the grades.
+                        skipped[case.id] = f"budget_exhausted: {budget_error['message']}"
                         print(f"  skip {case.id}: {skipped[case.id]}", file=sys.stderr)
-                    elif any(
+                        return
+                    records.append(record)
+                    if any(
                         name == "error" and data.get("code") == "timeout"
                         for name, data in record["events"]
                     ):

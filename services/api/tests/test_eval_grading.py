@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fake_claude import FakeClaude, Reply, text, tool_use
@@ -199,6 +200,7 @@ def test_live_runner_respects_small_budget_and_reports_skips(
     result = asyncio.run(run_live(cases, concurrency=1, max_cost=0.00001, client=fake.client()))
     assert result.estimated_spend_usd <= 0.00001
     assert result.skipped.keys() == {"one", "two"}
+    assert list(result) == []  # skipped by the budget, so not graded
     assert fake.requests == []
     assert (
         report(
@@ -216,6 +218,34 @@ def test_live_runner_respects_small_budget_and_reports_skips(
     assert '"max_cost_usd": 1e-05' in summary
     assert '"one"' in summary
     assert '"two"' in summary
+
+
+def test_live_runner_never_exceeds_max_cost_once_requests_run() -> None:
+    """Requests that do run keep the estimated spend under the cap; the cases
+    the budget stops are skipped, never graded."""
+    usage = {
+        "input_tokens": 400,
+        "output_tokens": 0,
+        "cache_creation_input_tokens": 600,
+        "cache_read_input_tokens": 9_000,
+    }
+
+    class Endless(FakeClaude):
+        async def _handle(self, request: Any) -> Any:
+            if not self._replies:
+                self._replies.append(
+                    Reply([text("Two burns.")], output_tokens=1_500, usage=dict(usage))
+                )
+            return await super()._handle(request)
+
+    cases = [_case(id=f"case-{n}") for n in range(12)]
+    fake = Endless()
+    result = asyncio.run(run_live(cases, concurrency=1, max_cost=1.2, client=fake.client()))
+    assert result.estimated_spend_usd <= 1.2
+    assert len(result) >= 1
+    assert result.skipped
+    assert len(result) + len(result.skipped) == len(cases)
+    assert all(record["events"][-1][0] == "done" for record in result)
 
 
 def test_live_runner_times_out_case_and_finishes_its_session(
