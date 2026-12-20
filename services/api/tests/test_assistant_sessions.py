@@ -109,6 +109,48 @@ def test_budgets_and_the_daily_reset() -> None:
     assert s.admit(s.create()) is None
 
 
+def test_reservations_settle_and_release_without_negative_totals() -> None:
+    s, _ = store(session_budget_usd=2.0, daily_budget_usd=3.0)
+    session = s.create()
+    assert s.reserve(session, 1.0)
+    assert s.reserved_today_usd == 1.0
+    s.settle(session, 1.0, 0.4)
+    assert session.cost_usd == 0.4
+    assert s.spent_today_usd == 0.4
+    assert s.reserved_today_usd == 0
+
+    assert s.reserve(session, 0.5)
+    s.release(session, 0.5)
+    s.release(session, 0.5)
+    assert s.reserved_today_usd == 0
+
+
+def test_reservation_refuses_session_and_daily_budget_overruns() -> None:
+    s, _ = store(session_budget_usd=1.0, daily_budget_usd=1.5)
+    session = s.create()
+    assert s.reserve(session, 0.8)
+    assert not s.reserve(session, 0.3)
+
+    other = s.create()
+    assert not s.reserve(other, 0.8)
+
+
+def test_concurrent_reservations_accumulate_and_rollover_preserves_them() -> None:
+    s, clock = store(session_budget_usd=2.0, daily_budget_usd=2.0)
+    first, second = s.create(), s.create()
+    assert s.reserve(first, 0.75)
+    assert s.reserve(second, 0.75)
+    assert s.reserved_today_usd == 1.5
+    assert not s.reserve(s.create(), 0.6)
+
+    clock.day = "2026-12-19"
+    assert s.spent_today_usd == 0
+    assert s.reserved_today_usd == 1.5
+    s.release(first, 0.75)
+    s.release(second, 0.75)
+    assert s.reserved_today_usd == 0
+
+
 def test_settings_from_environment() -> None:
     settings = AssistantSettings.from_env(
         {

@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from fake_claude import FakeClaude, Reply, text, tool_use
 from grading import Case, EvalSet, Transcript, grade, quoted_numbers, summarize, traces
-from run_eval import QUESTIONS, report, run_case, view_text
+from run_eval import QUESTIONS, report, run_case, run_live, view_text
 
 from orbital.assistant.runtime import ClaudeRuntime
-from orbital.assistant.sessions import SessionStore
+from orbital.assistant.sessions import Session, SessionStore
 from orbital.assistant.settings import AssistantSettings
 from orbital.assistant.tools import load_catalog
 
@@ -189,3 +189,60 @@ def test_runner_end_to_end_with_a_scripted_claude(capsys: pytest.CaptureFixture[
     record = asyncio.run(go())
     assert report([case], [record], None) == 0
     assert '"numbers_trace": 1.0' in capsys.readouterr().out
+
+
+def test_live_runner_respects_small_budget_and_reports_skips(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cases = [_case(id="one"), _case(id="two")]
+    fake = FakeClaude()
+    result = asyncio.run(run_live(cases, concurrency=1, max_cost=0.00001, client=fake.client()))
+    assert result.estimated_spend_usd <= 0.00001
+    assert result.skipped.keys() == {"one", "two"}
+    assert fake.requests == []
+    assert (
+        report(
+            cases,
+            result,
+            None,
+            max_cost_usd=0.00001,
+            skipped=result.skipped,
+            timed_out=result.timed_out,
+            estimated_spend_usd=result.estimated_spend_usd,
+        )
+        == 1
+    )
+    summary = capsys.readouterr().out
+    assert '"max_cost_usd": 1e-05' in summary
+    assert '"one"' in summary
+    assert '"two"' in summary
+
+
+def test_live_runner_times_out_case_and_finishes_its_session(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    finished: list[Session] = []
+    original_finish = SessionStore.finish
+
+    def finish(store: SessionStore, session: Session) -> None:
+        original_finish(store, session)
+        finished.append(session)
+        assert session.busy_since_s is None
+
+    monkeypatch.setattr(SessionStore, "finish", finish)
+    case = _case(id="slow")
+    result = asyncio.run(
+        run_live(
+            [case],
+            concurrency=1,
+            max_cost=10.0,
+            case_timeout_s=0.01,
+            client=FakeClaude(Reply(delay_s=0.2)).client(),
+        )
+    )
+    assert result.timed_out == ["slow"]
+    assert finished
+    record = result[0]
+    assert ("error", {"code": "timeout", "message": "Case time limit exceeded."}) in record[
+        "events"
+    ]

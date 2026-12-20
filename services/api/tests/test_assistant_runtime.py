@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 from fake_claude import FakeClaude, Reply, fallback, text, thinking, tool_use
 
+from orbital.assistant.bridge import compact_json
 from orbital.assistant.prompts import SYSTEM_PROMPT
 from orbital.assistant.runtime import ClaudeRuntime, Event, estimate_cost, strict_input
 from orbital.assistant.sessions import Session, SessionStore
-from orbital.assistant.settings import AssistantSettings
+from orbital.assistant.settings import AssistantSettings, worst_case_request_usd
 from orbital.assistant.tools import load_catalog
 
 HOHMANN = {"initial_altitude_km": 300, "target_altitude_km": 35_786}
@@ -297,10 +298,69 @@ def test_truncated_text_answer_is_kept_and_flagged() -> None:
 )
 def test_api_errors_become_error_events(status: int, kind: str, code: str) -> None:
     fake = FakeClaude(Reply(error=(status, kind)))
-    (events,), session, _ = run_turns(fake, ("Hi", None))
+    (events,), session, store = run_turns(fake, ("Hi", None))
     assert names(events) == ["error"]
     assert events[0].data["code"] == code
     assert session.messages == []
+    assert store.reserved_today_usd == 0
+
+
+def test_daily_budget_below_one_request_sends_nothing_and_rolls_back() -> None:
+    fake = FakeClaude(Reply([text("unreachable")]))
+    settings = replace(AssistantSettings(), daily_budget_usd=0.00001)
+    (events,), session, store = run_turns(fake, ("Hi", None), settings=settings)
+    assert names(events) == ["error"]
+    assert events[0].data["code"] == "budget_exhausted"
+    assert fake.requests == []
+    assert session.messages == []
+    assert store.reserved_today_usd == 0
+
+
+def test_one_request_budget_allows_tool_round_then_refuses_and_rolls_back() -> None:
+    async def go() -> tuple[list[Event], Session, SessionStore, FakeClaude]:
+        catalog = await load_catalog()
+        base = replace(AssistantSettings(), max_tokens=1)
+        messages = [{"role": "user", "content": [{"type": "text", "text": "Go"}]}]
+        temporary = ClaudeRuntime(FakeClaude().client(), catalog, SessionStore(base), base)
+        params = temporary.request_params(messages)
+        prompt_chars = len(
+            compact_json(
+                {
+                    "system": params["system"],
+                    "tools": params["tools"],
+                    "messages": params["messages"],
+                }
+            )
+        )
+        budget = worst_case_request_usd(base, prompt_chars)
+        settings = replace(base, session_budget_usd=budget, daily_budget_usd=budget)
+        store = SessionStore(settings)
+        session = store.create()
+        fake = FakeClaude(
+            Reply(
+                [tool_use("t", "get_model_card", {})],
+                "tool_use",
+                usage={
+                    "input_tokens": prompt_chars // 2,
+                    "output_tokens": 0,
+                    "cache_creation_input_tokens": 0,
+                    "cache_read_input_tokens": 0,
+                },
+                output_tokens=0,
+            ),
+            Reply([text("unreachable")]),
+        )
+        runtime = ClaudeRuntime(fake.client(), catalog, store, settings)
+        events = [event async for event in runtime.run_turn(session, "Go", None)]
+        return events, session, store, fake
+
+    events, session, store, fake = asyncio.run(go())
+    assert fake.requests
+    assert len(fake.requests) == 1
+    assert events[-1].name == "error"
+    assert events[-1].data["code"] == "budget_exhausted"
+    assert session.messages == []
+    assert store.reserved_today_usd == 0
 
 
 def test_round_cap() -> None:

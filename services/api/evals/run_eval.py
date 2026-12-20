@@ -6,10 +6,11 @@
 
 A live run sends each question through the same loop the app uses
 (``ClaudeRuntime``: same prompt, tools, model and settings) and needs Anthropic
-credentials (``ant auth login`` or ``ANTHROPIC_API_KEY``). It stops starting new
-cases once the estimated spend passes ``--max-cost``. Transcripts and grades go
-to ``evals/results/`` (not committed); the exit code is 0 when the summary
-meets the M4 thresholds.
+credentials (``ant auth login`` or ``ANTHROPIC_API_KEY``). ``--max-cost`` is a
+hard ceiling on estimated spend at list prices, not the actual bill: each
+request reserves its worst-case estimate before sending. A run can stop early
+and list the cases it skipped. Transcripts and grades go to ``evals/results/``
+(not committed); the exit code is 0 when the summary meets the M4 thresholds.
 """
 
 from __future__ import annotations
@@ -20,15 +21,17 @@ import json
 import statistics
 import sys
 import time
+from contextlib import aclosing
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from anthropic import AsyncAnthropic
 from grading import Case, EvalSet, Transcript, grade, summarize
 
 from orbital.assistant.runtime import ClaudeRuntime
-from orbital.assistant.sessions import SessionStore
+from orbital.assistant.sessions import Session, SessionStore
 from orbital.assistant.settings import AssistantSettings
 from orbital.assistant.tools import load_catalog
 from orbital.assistant.view import OrbitsView, OtherView, TransferView, describe
@@ -55,18 +58,32 @@ def view_text(case: Case) -> str | None:
     return describe(model.model_validate(case.view))
 
 
-async def run_case(runtime: ClaudeRuntime, store: SessionStore, case: Case) -> dict[str, Any]:
-    session = store.create()
+async def run_case(
+    runtime: ClaudeRuntime,
+    store: SessionStore,
+    case: Case,
+    case_timeout_s: float | None = None,
+    session: Session | None = None,
+) -> dict[str, Any]:
+    session = session or store.create()
     started = time.perf_counter()
     events: list[tuple[str, dict[str, Any]]] = []
     first_event_s = first_text_s = None
     view = view_text(case)
-    async for event in runtime.run_turn(session, case.question, view):
+    timeout_s = store.settings.turn_timeout_s if case_timeout_s is None else case_timeout_s
+    try:
+        async with asyncio.timeout(timeout_s):
+            async with aclosing(runtime.run_turn(session, case.question, view)) as turn:
+                async for event in turn:
+                    elapsed = time.perf_counter() - started
+                    first_event_s = first_event_s if first_event_s is not None else elapsed
+                    if event.name == "text" and first_text_s is None:
+                        first_text_s = elapsed
+                    events.append((event.name, event.data))
+    except TimeoutError:
         elapsed = time.perf_counter() - started
         first_event_s = first_event_s if first_event_s is not None else elapsed
-        if event.name == "text" and first_text_s is None:
-            first_text_s = elapsed
-        events.append((event.name, event.data))
+        events.append(("error", {"code": "timeout", "message": "Case time limit exceeded."}))
     return {
         "id": case.id,
         "view_text": view,
@@ -78,8 +95,33 @@ async def run_case(runtime: ClaudeRuntime, store: SessionStore, case: Case) -> d
     }
 
 
-async def run_live(cases: list[Case], concurrency: int, max_cost: float) -> list[dict[str, Any]]:
-    from anthropic import AsyncAnthropic
+class LiveRun(list[dict[str, Any]]):
+    """Records from a live run, retaining the runner's additional summary data."""
+
+    skipped: dict[str, str]
+    timed_out: list[str]
+    estimated_spend_usd: float
+
+    def __init__(
+        self,
+        records: list[dict[str, Any]],
+        skipped: dict[str, str],
+        timed_out: list[str],
+        estimated_spend_usd: float,
+    ) -> None:
+        super().__init__(records)
+        self.skipped = skipped
+        self.timed_out = timed_out
+        self.estimated_spend_usd = estimated_spend_usd
+
+
+async def run_live(
+    cases: list[Case],
+    concurrency: int,
+    max_cost: float,
+    client: AsyncAnthropic | None = None,
+    case_timeout_s: float | None = None,
+) -> LiveRun:
 
     settings = replace(
         AssistantSettings.from_env(),
@@ -89,26 +131,71 @@ async def run_live(cases: list[Case], concurrency: int, max_cost: float) -> list
         max_concurrent_turns=concurrency,
     )
     store = SessionStore(settings)
-    async with AsyncAnthropic(max_retries=3) as client:
-        runtime = ClaudeRuntime(client, await load_catalog(), store, settings)
+    active_client = client if client is not None else AsyncAnthropic(max_retries=3)
+    async with active_client as api_client:
+        runtime = ClaudeRuntime(api_client, await load_catalog(), store, settings)
         gate = asyncio.Semaphore(concurrency)
         records: list[dict[str, Any]] = []
+        skipped: dict[str, str] = {}
 
         async def one(case: Case) -> None:
             async with gate:
-                if store.spent_today_usd >= max_cost:
-                    print(f"  skip {case.id}: budget of ${max_cost:.2f} reached", file=sys.stderr)
-                    return
-                record = await run_case(runtime, store, case)
-                records.append(record)
-                print(f"  {case.id}: {record['total_s']:.1f} s, ${record['cost_usd']:.4f}")
+                session = store.create()
+                try:
+                    refusal = store.admit(session)
+                    if refusal is not None:
+                        skipped[case.id] = f"{refusal.code}: {refusal.message}"
+                        print(f"  skip {case.id}: {skipped[case.id]}", file=sys.stderr)
+                        return
+                    record = await run_case(runtime, store, case, case_timeout_s, session)
+                    records.append(record)
+                    budget_error = next(
+                        (
+                            data
+                            for name, data in record["events"]
+                            if name == "error" and data.get("code") == "budget_exhausted"
+                        ),
+                        None,
+                    )
+                    if budget_error is not None:
+                        skipped[case.id] = budget_error["message"]
+                        print(f"  skip {case.id}: {skipped[case.id]}", file=sys.stderr)
+                    elif any(
+                        name == "error" and data.get("code") == "timeout"
+                        for name, data in record["events"]
+                    ):
+                        print(f"  {case.id}: timed out")
+                    else:
+                        print(f"  {case.id}: {record['total_s']:.1f} s, ${record['cost_usd']:.4f}")
+                finally:
+                    store.finish(session)
 
         await asyncio.gather(*(one(case) for case in cases))
     order = {c.id: n for n, c in enumerate(cases)}
-    return sorted(records, key=lambda r: order[r["id"]])
+    sorted_records = sorted(records, key=lambda r: order[r["id"]])
+    timed_out = [
+        record["id"]
+        for record in sorted_records
+        if any(name == "error" and data.get("code") == "timeout" for name, data in record["events"])
+    ]
+    return LiveRun(
+        sorted_records,
+        {case.id: skipped[case.id] for case in cases if case.id in skipped},
+        timed_out,
+        store.spent_today_usd,
+    )
 
 
-def report(cases: list[Case], records: list[dict[str, Any]], out: Path | None) -> int:
+def report(
+    cases: list[Case],
+    records: list[dict[str, Any]],
+    out: Path | None,
+    *,
+    max_cost_usd: float | None = None,
+    skipped: dict[str, str] | None = None,
+    timed_out: list[str] | None = None,
+    estimated_spend_usd: float | None = None,
+) -> int:
     by_id = {c.id: c for c in cases}
     grades = []
     for record in records:
@@ -130,7 +217,20 @@ def report(cases: list[Case], records: list[dict[str, Any]], out: Path | None) -
         "first_text_median": statistics.median(texts) if texts else None,
         "first_text_p90": statistics.quantiles(texts, n=10)[-1] if len(texts) >= 10 else None,
     }
-    summary["estimated_cost_usd"] = round(sum(r.get("cost_usd", 0.0) for r in records), 4)
+    estimated_spend = (
+        sum(r.get("cost_usd", 0.0) for r in records)
+        if estimated_spend_usd is None
+        else estimated_spend_usd
+    )
+    skipped = skipped or {}
+    timed_out = timed_out or []
+    summary["estimated_cost_usd"] = round(estimated_spend, 4)
+    summary["skipped"] = skipped
+    summary["timed_out"] = timed_out
+    summary["budget"] = {
+        "max_cost_usd": max_cost_usd,
+        "estimated_spend_usd": round(estimated_spend, 4),
+    }
     print(json.dumps(summary, indent=2))
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +239,14 @@ def report(cases: list[Case], records: list[dict[str, Any]], out: Path | None) -
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         out.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(f"wrote {out}")
-    return 0 if summary["meets_thresholds"] else 1
+    return (
+        0
+        if summary["meets_thresholds"]
+        and not skipped
+        and not timed_out
+        and (max_cost_usd is None or estimated_spend <= max_cost_usd)
+        else 1
+    )
 
 
 def main() -> int:
@@ -148,7 +255,18 @@ def main() -> int:
     )
     parser.add_argument("--ids", help="comma-separated case ids (default: all)")
     parser.add_argument("--concurrency", type=int, default=3)
-    parser.add_argument("--max-cost", type=float, default=10.0, help="USD, estimated")
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=10.0,
+        help="hard ceiling in USD on estimated spend at list prices",
+    )
+    parser.add_argument(
+        "--case-timeout",
+        type=float,
+        default=AssistantSettings.from_env().turn_timeout_s,
+        help="seconds allowed per eval case",
+    )
     parser.add_argument("--replay", type=Path, help="re-grade a saved results file")
     args = parser.parse_args()
     ids = set(args.ids.split(",")) if args.ids else None
@@ -160,9 +278,24 @@ def main() -> int:
         records = [r for r in records if ids is None or r["id"] in ids]
         return report(cases, records, None)
     print(f"running {len(cases)} cases against the Claude API (estimated cap ${args.max_cost:.2f})")
-    records = asyncio.run(run_live(cases, args.concurrency, args.max_cost))
+    result = asyncio.run(
+        run_live(
+            cases,
+            args.concurrency,
+            args.max_cost,
+            case_timeout_s=args.case_timeout,
+        )
+    )
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    return report(cases, records, RESULTS / f"{stamp}.jsonl")
+    return report(
+        cases,
+        result,
+        RESULTS / f"{stamp}.jsonl",
+        max_cost_usd=args.max_cost,
+        skipped=result.skipped,
+        timed_out=result.timed_out,
+        estimated_spend_usd=result.estimated_spend_usd,
+    )
 
 
 if __name__ == "__main__":

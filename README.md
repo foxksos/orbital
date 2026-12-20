@@ -155,6 +155,11 @@ graders run in `pnpm check:api`. A live run calls Claude, costs money
 cd services/api && uv run python evals/run_eval.py --max-cost 5
 ```
 
+`--max-cost` is a hard ceiling on estimated spend at list prices, not the
+actual bill. Each model request reserves its worst-case estimate before it is
+sent, so the run may stop early and list skipped cases. `--case-timeout`
+limits each question (by default, the assistant's configured turn timeout).
+
 ## Dependency upgrades
 
 `aerospace-mcp` and `fastmcp` are pinned exactly. An upgrade must keep

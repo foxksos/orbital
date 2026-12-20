@@ -391,9 +391,12 @@ to (A) later is contained.
 - **Guardrails** (`orbital/assistant/settings.py`, each overridable with an
   `ORBITAL_ASSISTANT_*` variable): 8 model requests per message, a 240 s
   turn timeout, 4,000-character messages, 6 messages a minute and 40 per
-  conversation. Spending is estimated and capped at $1 per conversation
-  and $10 a day for the process, and at most 4 turns run at once. The API
-  key stays on the server, and no tool touches the filesystem or the network.
+  conversation. Before each model request, its worst-case estimated list-price
+  spend is reserved against the $1 per-conversation and $10-per-day process
+  budgets; actual estimated spend replaces the reservation when a response
+  completes. The eval's `--max-cost` uses the same hard ceiling and can stop
+  early, listing skipped cases. At most 4 turns run at once. The API key stays
+  on the server, and no tool touches the filesystem or the network.
   Conversations live in memory only. Until authentication arrives (M6), the
   process-wide limits are the ones that bound spending.
 - **Evals** (Milestone 4 exit criterion): `services/api/evals`, 44

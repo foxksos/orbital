@@ -71,6 +71,8 @@ class SessionStore:
         self._active: dict[str, float] = {}
         self._day = today()
         self._spent_today_usd = 0.0
+        self._reserved_today_usd = 0.0
+        self._reserved_by_session: dict[str, float] = {}
 
     # ------------------------------------------------------------ sessions
 
@@ -118,9 +120,12 @@ class SessionStore:
             return Refusal(429, "session_limit", "This conversation has reached its message limit.")
         if session.context_tokens > s.max_context_tokens:
             return Refusal(429, "context_full", "This conversation is too long; start a new one.")
-        if session.cost_usd >= s.session_budget_usd:
+        if (
+            session.cost_usd + self._reserved_by_session.get(session.id, 0.0)
+            >= s.session_budget_usd
+        ):
             return Refusal(429, "session_budget", "This conversation has used its budget.")
-        if self._spent_today_usd >= s.daily_budget_usd:
+        if self._spent_today_usd + self._reserved_today_usd >= s.daily_budget_usd:
             return Refusal(
                 503, "daily_budget", "The assistant's daily budget is used up; try tomorrow."
             )
@@ -146,6 +151,44 @@ class SessionStore:
 
     # ------------------------------------------------------------ spending
 
+    def reserve(self, session: Session, amount: float) -> bool:
+        """Reserve estimated request spend before sending it to the model."""
+        if amount < 0:
+            raise ValueError("reservation amount must not be negative")
+        self._roll_day()
+        session_reserved = self._reserved_by_session.get(session.id, 0.0)
+        if session.cost_usd + session_reserved + amount > self.settings.session_budget_usd:
+            return False
+        if (
+            self._spent_today_usd + self._reserved_today_usd + amount
+            > self.settings.daily_budget_usd
+        ):
+            return False
+        self._reserved_by_session[session.id] = session_reserved + amount
+        self._reserved_today_usd += amount
+        return True
+
+    def settle(self, session: Session, reserved: float, actual_cost_usd: float) -> None:
+        """Replace an outstanding reservation with the response's estimated cost."""
+        self._release_reservation(session, reserved)
+        self.charge(session, actual_cost_usd)
+
+    def release(self, session: Session, amount: float) -> None:
+        """Release a request reservation when the request does not complete."""
+        self._release_reservation(session, amount)
+
+    def _release_reservation(self, session: Session, amount: float) -> None:
+        if amount < 0:
+            raise ValueError("reservation amount must not be negative")
+        session_reserved = self._reserved_by_session.get(session.id, 0.0)
+        released = min(session_reserved, amount)
+        remaining = max(0.0, session_reserved - released)
+        if remaining:
+            self._reserved_by_session[session.id] = remaining
+        else:
+            self._reserved_by_session.pop(session.id, None)
+        self._reserved_today_usd = max(0.0, self._reserved_today_usd - released)
+
     def charge(self, session: Session, cost_usd: float) -> None:
         self._roll_day()
         session.cost_usd += cost_usd
@@ -155,6 +198,11 @@ class SessionStore:
     def spent_today_usd(self) -> float:
         self._roll_day()
         return self._spent_today_usd
+
+    @property
+    def reserved_today_usd(self) -> float:
+        self._roll_day()
+        return self._reserved_today_usd
 
     def _roll_day(self) -> None:
         today = self._today()

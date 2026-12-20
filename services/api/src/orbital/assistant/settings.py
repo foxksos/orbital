@@ -100,3 +100,23 @@ def credentials_configured(environ: Mapping[str, str] | None = None) -> bool:
 
 def price_for(model: str) -> tuple[float, float, float, float]:
     return PRICES_PER_MTOK.get(model, FALLBACK_PRICE)
+
+
+def worst_case_request_usd(settings: AssistantSettings, prompt_chars: int) -> float:
+    """Conservatively estimate one request's list-price cost in USD.
+
+    Each price component takes the maximum of the configured model and
+    ``FALLBACK_PRICE`` so a routed fallback cannot be underpriced. Prompt
+    tokens are estimated as half the compact JSON character count, and are
+    priced at the higher of input and cache-write rates to account for cache
+    creation. Output is budgeted at ``max_tokens`` and the total is doubled
+    because a refusal fallback can bill both the declined and fallback
+    attempts.
+    """
+    model_prices = price_for(settings.model)
+    prices = tuple(
+        max(model, fallback) for model, fallback in zip(model_prices, FALLBACK_PRICE, strict=True)
+    )
+    prompt_tokens = prompt_chars / 2
+    cost = (prompt_tokens * max(prices[0], prices[2]) + settings.max_tokens * prices[1]) / 1_000_000
+    return cost * 2

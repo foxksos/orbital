@@ -32,7 +32,12 @@ from anthropic import AsyncAnthropic
 from orbital.assistant.bridge import ToolCatalog, ToolOutcome, compact_json
 from orbital.assistant.prompts import SYSTEM_PROMPT
 from orbital.assistant.sessions import Session, SessionStore
-from orbital.assistant.settings import BETAS, AssistantSettings, price_for
+from orbital.assistant.settings import (
+    BETAS,
+    AssistantSettings,
+    price_for,
+    worst_case_request_usd,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -247,10 +252,25 @@ class ClaudeRuntime:
         session = turn.session
         for round_number in range(1, self._settings.max_rounds + 1):
             raw_inputs: dict[int, str] = {}
+            params = self.request_params(session.messages)
+            prompt_chars = len(
+                compact_json(
+                    {
+                        "system": params["system"],
+                        "tools": params["tools"],
+                        "messages": params["messages"],
+                    }
+                )
+            )
+            reservation = worst_case_request_usd(self._settings, prompt_chars)
+            if not self._store.reserve(session, reservation):
+                raise TurnError(
+                    "budget_exhausted",
+                    "The assistant's budget does not cover another request.",
+                )
+            settled = False
             try:
-                async with self._client.beta.messages.stream(
-                    **self.request_params(session.messages)
-                ) as stream:
+                async with self._client.beta.messages.stream(**params) as stream:
                     async for event in stream:
                         if event.type == "text" and event.text:
                             yield Event("text", {"delta": event.text})
@@ -262,11 +282,17 @@ class ClaudeRuntime:
                                 raw_inputs.get(event.index, "") + event.delta.partial_json
                             )
                     final = await stream.get_final_message()
+                cost = estimate_cost(final.usage, final.model)
+                self._store.settle(session, reservation, cost)
+                settled = True
             except ValueError as error:
                 # Tool-input JSON the SDK could not parse at all.
                 raise TurnError(
                     "malformed_tool_input", "Claude sent a malformed tool call; ask again."
                 ) from error
+            finally:
+                if not settled:
+                    self._store.release(session, reservation)
 
             self._account(turn, final, round_number)
             if final.stop_reason == "refusal":
@@ -352,7 +378,6 @@ class ClaudeRuntime:
             + _tokens(usage, "cache_creation_input_tokens")
             + _tokens(usage, "cache_read_input_tokens")
         )
-        self._store.charge(turn.session, cost)
         logger.info(
             "assistant request: round=%d model=%s stop=%s input=%d cache_read=%d "
             "cache_write=%d output=%d cost=$%.4f",
