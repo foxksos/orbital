@@ -70,7 +70,7 @@ export function Drift({ norad }: { norad: number }) {
               <td>Ascending node (RAAN {d.mean_elements.raan_deg.toFixed(2)}°)</td>
               <td>{formatDegPerDay(d.j2.raan_deg_per_day)}</td>
               <td>{formatDegPerDay(d.sgp4.raan_deg_per_day)}</td>
-              <td>{d.j2.nodal_cycle_days ? `${formatNumber(d.j2.nodal_cycle_days, 1)} days` : "–"}</td>
+              <td>{d.j2.nodal_cycle_days !== null ? `${formatNumber(d.j2.nodal_cycle_days, 1)} days` : "stands still"}</td>
             </tr>
             <tr>
               <td>
@@ -78,7 +78,7 @@ export function Drift({ norad }: { norad: number }) {
               </td>
               <td>{formatDegPerDay(d.j2.arg_perigee_deg_per_day)}</td>
               <td>{formatDegPerDay(d.sgp4.arg_perigee_deg_per_day)}</td>
-              <td>{d.j2.apsidal_cycle_days ? `${formatNumber(d.j2.apsidal_cycle_days, 1)} days` : "–"}</td>
+              <td>{d.j2.apsidal_cycle_days !== null ? `${formatNumber(d.j2.apsidal_cycle_days, 1)} days` : "stands still"}</td>
             </tr>
           </tbody>
         </table>

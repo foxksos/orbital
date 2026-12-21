@@ -29,7 +29,11 @@ def test_every_notice_and_validity_error_is_documented() -> None:
         re.findall(r'DomainError\(\s*"([a-z_]+)"', (CORE / "validity.py").read_text())
     )
     assert notice_codes, "found no notice codes: has the code layout changed?"
-    assert validity_errors == {"below_minimum_altitude", "outside_earth_soi"}
+    assert validity_errors == {
+        "below_minimum_altitude",
+        "outside_earth_soi",
+        "mass_ratio_out_of_range",
+    }
     assert (notice_codes | validity_errors) <= documented
     assert documented <= notice_codes | validity_errors, "the card documents a code nothing emits"
 

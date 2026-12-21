@@ -132,6 +132,9 @@ def sample(
         first = start - half * u.s
         span += 2 * half
     step = max(default_step_s(sat), span / (MAX_SAMPLES - 1)) if step_s is None else step_s
+    # Whole milliseconds, as the API serves the times: a sample served 0.5 ms off its real
+    # time would cost the browser up to 4 m in low orbit, unseen by the error measured here.
+    step = round(step, 3)
     count = math.ceil(span / step - 1e-9) + 1
     if count > MAX_SAMPLES:
         raise SampleLimitError(

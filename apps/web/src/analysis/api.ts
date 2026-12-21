@@ -18,7 +18,8 @@ export type LambertPoint = components["schemas"]["LambertPoint"];
 /** What a transfer sweep asks for (minutes; null: the API's defaults). */
 export interface TransferAsk {
   to: number;
-  departIso: string | null;
+  /** Fixed when asked, "now" included: each Compute is its own question. */
+  departIso: string;
   tofMinMin: number | null;
   tofMaxMin: number | null;
 }
@@ -77,7 +78,7 @@ export function useTransfer(norad: number, ask: TransferAsk | null) {
           path: { norad_id: norad },
           query: {
             to: ask!.to,
-            depart: ask!.departIso ?? undefined,
+            depart: ask!.departIso,
             tof_min_s: ask!.tofMinMin !== null ? ask!.tofMinMin * 60 : undefined,
             tof_max_s: ask!.tofMaxMin !== null ? ask!.tofMaxMin * 60 : undefined,
           },

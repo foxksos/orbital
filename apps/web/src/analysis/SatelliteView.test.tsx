@@ -41,6 +41,7 @@ const MODEL = {
 
 let calls: { path: string; params: URLSearchParams }[] = [];
 let stateStatus = 200;
+let transferEmpty = false;
 
 function stubApi() {
   calls = [];
@@ -114,6 +115,19 @@ function stubApi() {
           model: MODEL,
         });
       }
+      if (url.pathname.endsWith("/transfer") && transferEmpty) {
+        return Response.json({
+          from_element_set: ELEMENT_SET,
+          to_element_set: { ...ELEMENT_SET, norad_id: 48274, object_name: "CSS (TIANHE)" },
+          depart: url.searchParams.get("depart"),
+          prograde: true,
+          points: [],
+          failed: 96,
+          best: null,
+          notes: [],
+          model: MODEL,
+        });
+      }
       if (url.pathname.endsWith("/transfer")) {
         const point = (tof: number, dv: number, safe = true) => ({
           tof_s: tof,
@@ -180,6 +194,7 @@ function renderView(norad = 25544) {
 
 beforeEach(() => {
   stateStatus = 200;
+  transferEmpty = false;
   window.localStorage.clear();
   stubApi();
 });
@@ -291,6 +306,34 @@ describe("SatelliteView", () => {
     fireEvent.click(within(chart).getByRole("button", { name: "Table" }));
     expect(within(chart).getAllByRole("row")).toHaveLength(5);
     expect(within(chart).getByRole("row", { name: /40 km \(atmosphere\)/ })).toBeInTheDocument();
+  });
+
+  it("asks again when Compute is pressed again, leaving at that moment", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-20T12:00:00Z"));
+      renderView();
+      const form = await screen.findByRole("form", { name: "Transfer" });
+      fireEvent.change(within(form).getByLabelText("To NORAD"), { target: { value: "48274" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+      await screen.findByTestId("transfer-best");
+      vi.setSystemTime(new Date("2026-12-20T12:20:00Z"));
+      fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+      await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/transfer"))).toHaveLength(2));
+      const departs = calls.filter((c) => c.path.endsWith("/transfer")).map((c) => c.params.get("depart"));
+      expect(departs).toEqual(["2026-12-20T12:00:00.000Z", "2026-12-20T12:20:00.000Z"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not blame the atmosphere when no flight time has an arc", async () => {
+    transferEmpty = true;
+    renderView();
+    const form = await screen.findByRole("form", { name: "Transfer" });
+    fireEvent.change(within(form).getByLabelText("To NORAD"), { target: { value: "48274" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+    expect(await screen.findByTestId("transfer-best")).toHaveTextContent("no arc for any of the 96 flight times");
   });
 
   it("finds passes over a station and keeps the station in this browser", async () => {

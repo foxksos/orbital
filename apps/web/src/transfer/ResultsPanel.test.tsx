@@ -91,6 +91,24 @@ describe("propellant in the results", () => {
     expect(within(selected).getByText("More than one stage carries.")).toBeInTheDocument();
   });
 
+  it("says why there is no propellant when the spacecraft fields cannot", () => {
+    render(
+      <SimulationProvider clock={createClock(Date.UTC(2026, 11, 21))}>
+        <ResultsPanel
+          data={COMPARE}
+          selected="hohmann"
+          onSelect={() => {}}
+          error={null}
+          propellantProblem="The propellant could not be computed: The API answered HTTP 500."
+          massIs="final"
+        />
+      </SimulationProvider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The API answered HTTP 500.");
+    expect(screen.queryByTestId("propellant-total")).toBeNull();
+    expect(screen.queryByText(/of propellant/)).toBeNull();
+  });
+
   it("formats whole kilograms", () => {
     expect(formatKg(1861.15)).toBe("1,861 kg");
     expect(formatKg(0.4)).toBe("0 kg");

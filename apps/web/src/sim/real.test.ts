@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   elementAgeText,
+  followSatsInUrl,
   MAX_REAL_SATELLITES,
   noradOf,
   parseSats,
@@ -9,6 +10,7 @@ import {
   useRealSatellites,
   withSats,
 } from "./real";
+import { useView } from "./view";
 
 describe("real satellites in the URL", () => {
   it("reads ?sats= leniently: valid, distinct, at most twelve", () => {
@@ -46,7 +48,27 @@ describe("real satellites in the URL", () => {
 });
 
 describe("the set of shown satellites", () => {
-  beforeEach(() => useRealSatellites.setState({ norads: [] }));
+  beforeEach(() => {
+    useRealSatellites.setState({ norads: [] });
+    useView.setState({ selectedSatelliteId: null });
+  });
+
+  it("follows ?sats= after a navigation that keeps the workbench mounted", () => {
+    useRealSatellites.getState().replace([25544, 20580]);
+    useView.setState({ selectedSatelliteId: "sat-20580" });
+    followSatsInUrl("?sats=25544");
+    expect(useRealSatellites.getState().norads).toEqual([25544]);
+    expect(useView.getState().selectedSatelliteId).toBeNull(); // HST is no longer shown
+    useView.setState({ selectedSatelliteId: "sat-25544" });
+    followSatsInUrl(""); // the header's link to "/"
+    expect(useRealSatellites.getState().norads).toEqual([]);
+    expect(useView.getState().selectedSatelliteId).toBeNull();
+    // A URL that already matches changes nothing (the store writes ?sats= itself).
+    useRealSatellites.getState().replace([7]);
+    const before = useRealSatellites.getState().norads;
+    followSatsInUrl("?sats=7");
+    expect(useRealSatellites.getState().norads).toBe(before);
+  });
 
   it("adds once, up to the limit, and removes", () => {
     const { add, remove } = useRealSatellites.getState();

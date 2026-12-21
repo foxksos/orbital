@@ -11,6 +11,8 @@ export type Framing = { kind: "orbit"; distance: number } | { kind: "follow"; id
 
 const VIEW_DIRECTION = new Vector3(0.55, 0.42, 0.72).normalize();
 const FOLLOW_DISTANCE = 2.6; // scene units: 2,600 km from the followed body
+/** The Earth view's distance, for a follow with nothing to follow yet. */
+const EARTH_VIEW_DISTANCE = 26;
 
 /**
  * Orbit controls around the view's origin: the Earth's center, or when
@@ -41,12 +43,17 @@ export function CameraControls({
 
   useEffect(() => {
     controls.target.set(0, 0, 0);
-    if (framing.kind === "follow") {
-      const body = positionOf(framing.id);
-      const outward = body ? body.clone().normalize() : new Vector3(1, 0, 0);
+    const body = framing.kind === "follow" ? positionOf(framing.id) : null;
+    if (body) {
       // Behind and above the body, looking back at it with the Earth beyond.
+      const outward = body.clone().normalize();
       camera.position.copy(outward.multiplyScalar(FOLLOW_DISTANCE).add(new Vector3(0, 0.9, 0)));
       controls.minDistance = 0.05;
+    } else if (framing.kind === "follow") {
+      // Nothing to follow yet (a real satellite still loading): an Earth view, not a
+      // point inside the Earth.
+      camera.position.copy(VIEW_DIRECTION).multiplyScalar(EARTH_VIEW_DISTANCE);
+      controls.minDistance = EARTH_RADIUS_SCENE * 1.12;
     } else {
       camera.position.copy(VIEW_DIRECTION).multiplyScalar(framing.distance);
       controls.minDistance = EARTH_RADIUS_SCENE * 1.12;

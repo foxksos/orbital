@@ -351,7 +351,9 @@ class PropellantRequest(InputModel):
     delta_vs_ms: list[float] = Field(
         min_length=1, max_length=20, description="Each burn's Δv, in order (m/s)."
     )
-    mass_kg: float = Field(gt=0, le=1e7, description="Spacecraft mass (kg).", examples=[1000.0])
+    mass_kg: float = Field(
+        ge=0.001, le=1e7, description="Spacecraft mass (kg), 1 g to 10,000 t.", examples=[1000.0]
+    )
     mass_is: Literal["start", "final"] = Field(
         default="start",
         description="`start`: the mass before the first burn. `final`: after the last one "

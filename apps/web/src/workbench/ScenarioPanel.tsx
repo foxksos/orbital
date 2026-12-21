@@ -104,7 +104,8 @@ export function ScenarioPanel() {
           )}
         </select>
 
-        {selectedReal && <RealReadouts entry={selectedReal} />}
+        {/* Keyed: a new satellite's readouts start from its own state. */}
+        {selectedReal && <RealReadouts key={selectedReal.norad} entry={selectedReal} />}
 
         {selected && (
           <dl className={styles.readouts} data-testid="selected-readouts">

@@ -1,6 +1,6 @@
 import { satelliteParity as parity } from "@orbital/golden";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatLatLon } from "@/analysis/api";
 import { makeEphemeris, parseUtcMs, stateAt, temeToGeodetic } from "@/physics/teme";
@@ -82,6 +82,9 @@ beforeEach(() => {
       const url = new URL(request.url);
       calls.push(url);
       if (url.pathname.endsWith("/25544/ephemeris")) return Response.json(EPHEMERIS);
+      if (url.pathname.endsWith("/20580/ephemeris")) {
+        return Response.json({ ...EPHEMERIS, element_set: { ...EPHEMERIS.element_set, norad_id: 20580, object_name: "HST" } });
+      }
       if (url.pathname.endsWith("/ephemeris")) {
         return Response.json(
           { detail: [{ type: "no_element_set", loc: [], msg: "There is no element set for 99 in the catalog: download a group holding it." }] },
@@ -142,6 +145,28 @@ describe("real satellites in the scenario panel", () => {
     expect(screen.getByTestId("real-source")).toHaveTextContent("snapshot 3 of stations (download #4)");
     expect(screen.getByTestId("real-source")).toHaveTextContent(`within ${parity.interpolation_error_m.toFixed(1)} m of SGP4`);
     expect(screen.getByRole("link", { name: /Satellite page/ })).toHaveAttribute("href", "/satellites/25544");
+  });
+
+  it("shows a newly selected satellite's own position at once, never the previous one's", async () => {
+    useRealSatellites.setState({ norads: [25544, 20580] });
+    useView.setState({ selectedSatelliteId: "sat-25544" });
+    const eph = makeEphemeris(EPHEMERIS);
+    const iss = stateAt(eph, EPOCH_MS)!;
+    const hst = stateAt(eph, EPOCH_MS + 1_200_000)!; // somewhere else on the orbit
+    liveReal.set(25544, { utcMs: EPOCH_MS, ...iss });
+    liveReal.set(20580, { utcMs: EPOCH_MS + 1_200_000, ...hst });
+    const issLat = formatLatLon(temeToGeodetic(iss.r_km, EPOCH_MS).latDeg, "lat");
+    const hstLat = formatLatLon(temeToGeodetic(hst.r_km, EPOCH_MS + 1_200_000).latDeg, "lat");
+    expect(hstLat).not.toBe(issLat);
+
+    renderPanel();
+    const list = screen.getByRole("list", { name: "Real satellites" });
+    await waitFor(() => expect(within(list).getByRole("button", { name: /^HST/ })).toBeInTheDocument());
+    expect(screen.getByTestId("real-latitude")).toHaveTextContent(issLat);
+    act(() => useView.setState({ selectedSatelliteId: "sat-20580" }));
+    // No wait for the 200 ms refresh: the readouts start from HST's own state.
+    expect(screen.getByTestId("real-source")).toHaveTextContent("NORAD 20580");
+    expect(screen.getByTestId("real-latitude")).toHaveTextContent(hstLat);
   });
 
   it("finds catalog satellites by name in the largest downloaded group, and adds them", async () => {

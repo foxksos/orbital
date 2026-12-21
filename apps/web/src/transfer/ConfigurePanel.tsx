@@ -6,6 +6,7 @@ import {
   ORBIT_PRESETS,
   SCENARIO_PRESETS,
   type Scenario,
+  withPreset,
 } from "./scenario";
 import styles from "./Transfer.module.css";
 
@@ -137,7 +138,7 @@ export function ConfigurePanel({
               key={preset.label}
               type="button"
               className={styles.chip}
-              onClick={() => onChange(preset.scenario)}
+              onClick={() => onChange(withPreset(scenario, preset.scenario))}
             >
               {preset.label}
             </button>

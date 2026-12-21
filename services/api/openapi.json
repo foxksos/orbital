@@ -4169,7 +4169,7 @@
               }
             ],
             "title": "Nodal Cycle Days",
-            "description": "Days for the node to turn 360°."
+            "description": "Days for the node to turn 360°; null: it stands still (a polar orbit)."
           },
           "apsidal_cycle_days": {
             "anyOf": [
@@ -4181,7 +4181,7 @@
               }
             ],
             "title": "Apsidal Cycle Days",
-            "description": "Days for the perigee to turn 360°."
+            "description": "Days for the perigee to turn 360°; null: it stands still (critical inclination)."
           }
         },
         "type": "object",
@@ -4289,7 +4289,7 @@
           "failed": {
             "type": "integer",
             "title": "Failed",
-            "description": "Times of flight without an arc (collinear positions)."
+            "description": "Times of flight without an arc: collinear positions, or SGP4 could not place the target."
           },
           "best": {
             "anyOf": [
@@ -5708,9 +5708,9 @@
           "mass_kg": {
             "type": "number",
             "maximum": 10000000.0,
-            "exclusiveMinimum": 0.0,
+            "minimum": 0.001,
             "title": "Mass Kg",
-            "description": "Spacecraft mass (kg).",
+            "description": "Spacecraft mass (kg), 1 g to 10,000 t.",
             "examples": [
               1000.0
             ]

@@ -7,8 +7,10 @@ import {
   parseScenario,
   propellantRequest,
   radiusM,
+  SCENARIO_PRESETS,
   scenarioToSearch,
   sweepRequest,
+  withPreset,
 } from "./scenario";
 import {
   animationWindowS,
@@ -91,6 +93,15 @@ describe("scenario URL state", () => {
       mass_is: "start",
       isp_s: 220,
     });
+  });
+
+  it("keeps the spacecraft when a scenario preset changes the orbits", () => {
+    const mine = { ...DEFAULT_SCENARIO, massKg: 2_500, massIs: "start" as const, ispS: 220 };
+    const lunar = SCENARIO_PRESETS[1]!.scenario;
+    const next = withPreset(mine, lunar);
+    expect(next.toAltitudeKm).toBe(lunar.toAltitudeKm);
+    expect(next.selected).toBe("bi-elliptic");
+    expect([next.massKg, next.massIs, next.ispS]).toEqual([2_500, "start", 220]);
   });
 
   it("asks the API for every strategy, in SI units", () => {

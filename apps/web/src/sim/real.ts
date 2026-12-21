@@ -14,6 +14,7 @@ import { formatAge } from "@/data/format";
 import { type Ephemeris, makeEphemeris, parseUtcMs } from "@/physics/teme";
 import { type ClockState } from "./clock";
 import { useClock, useSimulation } from "./context";
+import { useView } from "./view";
 
 /** At most this many at once: each is a labeled marker and an orbit. */
 export const MAX_REAL_SATELLITES = 12;
@@ -68,6 +69,21 @@ export const useRealSatellites = create<RealSatellitesState>()((set, get) => ({
   remove: (norad) => set({ norads: get().norads.filter((n) => n !== norad) }),
   replace: (norads) => set({ norads: [...new Set(norads.filter(isNorad))].slice(0, MAX_REAL_SATELLITES) }),
 }));
+
+/**
+ * Show the set ``?sats=`` names, after a navigation that keeps the workbench
+ * mounted (the header's link to "/", say): a selection the set no longer
+ * holds is cleared. Nothing changes when the URL already matches.
+ */
+export function followSatsInUrl(search: string): void {
+  const wanted = parseSats(search);
+  const { norads, replace } = useRealSatellites.getState();
+  if (wanted.length === norads.length && wanted.every((n, k) => n === norads[k])) return;
+  replace(wanted);
+  const view = useView.getState();
+  const selected = noradOf(view.selectedSatelliteId);
+  if (selected !== null && !wanted.includes(selected)) view.select(null);
+}
 
 export interface RealSatellite {
   norad: number;

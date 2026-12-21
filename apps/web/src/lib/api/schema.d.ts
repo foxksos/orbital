@@ -1201,12 +1201,12 @@ export interface components {
             kepler_mean_motion_deg_per_day: number;
             /**
              * Nodal Cycle Days
-             * @description Days for the node to turn 360°.
+             * @description Days for the node to turn 360°; null: it stands still (a polar orbit).
              */
             nodal_cycle_days: number | null;
             /**
              * Apsidal Cycle Days
-             * @description Days for the perigee to turn 360°.
+             * @description Days for the perigee to turn 360°; null: it stands still (critical inclination).
              */
             apsidal_cycle_days: number | null;
         };
@@ -1275,7 +1275,7 @@ export interface components {
             points: components["schemas"]["LambertPoint"][];
             /**
              * Failed
-             * @description Times of flight without an arc (collinear positions).
+             * @description Times of flight without an arc: collinear positions, or SGP4 could not place the target.
              */
             failed: number;
             /** @description The least Δv among the safe arcs. */
@@ -1783,7 +1783,7 @@ export interface components {
             delta_vs_ms: number[];
             /**
              * Mass Kg
-             * @description Spacecraft mass (kg).
+             * @description Spacecraft mass (kg), 1 g to 10,000 t.
              * @example 1000
              */
             mass_kg: number;

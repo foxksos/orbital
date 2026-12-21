@@ -36,6 +36,8 @@ SUN_RATE_RAD_S: Final = 2.0 * math.pi / (365.2421897 * 86_400.0)
 CRITICAL_INCLINATION_DEG: Final = math.degrees(math.acos(math.sqrt(0.2)))
 #: Seconds in a day, for rates in degrees a day.
 DAY_S: Final = 86_400.0
+#: Slower than this (a turn in a million years), an element stands still.
+STANDING_STILL_DEG_PER_DAY: Final = 1e-6
 
 
 @dataclass(frozen=True)
@@ -91,5 +93,8 @@ def deg_per_day(rate_rad_s: float) -> float:
 
 
 def cycle_days(rate_rad_s: float) -> float | None:
-    """Days for a full turn at this rate (None if it stands still)."""
-    return 2.0 * math.pi / abs(rate_rad_s) / DAY_S if rate_rad_s else None
+    """Days for a full turn at this rate; None if it stands still, as a polar orbit's node
+    does (cos 90° is 6e-17 in floating point, not 0, which would give ~1e17 days)."""
+    if abs(deg_per_day(rate_rad_s)) < STANDING_STILL_DEG_PER_DAY:
+        return None
+    return 2.0 * math.pi / abs(rate_rad_s) / DAY_S

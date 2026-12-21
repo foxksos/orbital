@@ -14,8 +14,9 @@ test("a satellite the catalog lacks is listed with the API's explanation", async
   const list = page.getByRole("list", { name: "Real satellites" });
   await expect(list).toContainText("NORAD 25544");
   await expect(list).toContainText("There is no element set for 25544 in the catalog");
-  // Shown alone: the presets are off.
+  // Shown alone: the presets are off. Nothing to follow: no positions.
   await expect(page.getByLabel("ISS-like")).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Remove NORAD 25544" }).click();
   await expect(page.getByText("Find one by name or NORAD number")).toBeVisible();
   await expect.poll(() => new URL(page.url()).searchParams.get("sats")).toBeNull();

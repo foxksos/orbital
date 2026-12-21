@@ -9,8 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from golden_vectors import GoldenCase, load_golden
 
+from orbital.core.errors import DomainError
 from orbital.core.model_card import model_card
-from orbital.core.propellant import G0_M_S2, budget
+from orbital.core.propellant import G0_M_S2, MassIs, budget
 from orbital.main import create_app
 
 
@@ -57,6 +58,20 @@ def test_nonsense_is_refused() -> None:
         budget([-1.0], 1.0, 300.0)
 
 
+@pytest.mark.parametrize("mass_is", ["start", "final"])
+def test_a_mass_ratio_no_rocket_has_is_refused_by_name(mass_is: MassIs) -> None:
+    """exp() would overflow (final) or leave no final mass to divide by (start)."""
+    with pytest.raises(DomainError) as raised:
+        budget([2425.73, 1466.82], 1000.0, 0.5, mass_is)
+    assert raised.value.code == "mass_ratio_out_of_range"
+    assert raised.value.loc == ("isp_s",)
+    # At the limit itself it still answers, with finite masses.
+    ve = 300 * G0_M_S2
+    edge = budget([50 * ve], 1e7, 300.0, mass_is)
+    assert math.isfinite(edge.start_mass_kg)
+    assert edge.final_mass_kg > 0
+
+
 @pytest.fixture
 def api(isolated_data_dir: Path) -> TestClient:
     return TestClient(create_app(isolated_data_dir))
@@ -93,6 +108,26 @@ def test_propellant_notices(api: TestClient) -> None:
 @pytest.mark.parametrize(
     "body",
     [
+        {"delta_vs_ms": [2425.73, 1466.82], "mass_kg": 1000, "mass_is": "final", "isp_s": 0.5},
+        {"delta_vs_ms": [2425.73, 1466.82], "mass_kg": 1000, "mass_is": "start", "isp_s": 0.5},
+        {"delta_vs_ms": [1e9], "mass_kg": 1000, "isp_s": 320},
+    ],
+)
+def test_extreme_inputs_get_an_explanation_not_a_crash(
+    api: TestClient, body: dict[str, object]
+) -> None:
+    answer = api.post("/v1/maneuvers/propellant", json=body)
+    assert answer.status_code == 422
+    detail = answer.json()["detail"][0]
+    assert detail["type"] == "mass_ratio_out_of_range"
+    assert detail["loc"] == ["body", "isp_s"]
+    assert "specific impulse" in detail["msg"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"delta_vs_ms": [5], "mass_kg": 1e-6, "isp_s": 300},
         {"delta_vs_ms": [], "mass_kg": 1, "isp_s": 300},
         {"delta_vs_ms": [-5], "mass_kg": 1, "isp_s": 300},
         {"delta_vs_ms": [5], "mass_kg": 0, "isp_s": 300},

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type ClockStore, createClock, initialEpochMs } from "@/sim/clock";
 import { SimulationProvider } from "@/sim/context";
-import { noradOf, parseSats, realId, useRealSatellites, withSats } from "@/sim/real";
+import { followSatsInUrl, noradOf, parseSats, realId, useRealSatellites, withSats } from "@/sim/real";
 import { useView } from "@/sim/view";
 import { ScenarioPanel } from "./ScenarioPanel";
 import { TimeControls } from "./TimeControls";
@@ -35,7 +35,11 @@ export default function Workbench() {
   // The params of the URL being shown, also on a client-side navigation
   // (window.location can still hold the previous URL while this renders).
   const params = useSearchParams();
-  const [clock] = useState(() => startFrom(`?${params.toString()}`));
+  const search = params.toString();
+  const [clock] = useState(() => startFrom(`?${search}`));
+  // A later navigation to this page with other ?sats= (the header's link, say) re-renders
+  // the workbench without remounting it: follow the URL there too.
+  useEffect(() => followSatsInUrl(`?${search}`), [search]);
   // Keep ?sats= in step with the shown satellites, so a view can be reloaded or shared.
   useEffect(
     () =>

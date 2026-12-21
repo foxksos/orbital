@@ -87,6 +87,7 @@ lists them; a test fails if the two disagree.
 | Any radius > 290,000 km (lunar perigee minus the Moon's sphere of influence) | Warning (`moon_ignored`): "the Moon's gravity is ignored; this is an Earth-centered ellipse, not a lunar transfer" | Avoids implying a real trans-lunar trajectory |
 | Every bi-elliptic result | Info (`bi_elliptic_comparison`): Δv and time against the best two-impulse transfer | The trade-off is the point of the maneuver |
 | A separate plane change | Info (`combined_plane_change_cheaper`): what combining would save | Teaching point (§4.3) |
+| Δv / (Isp g0) above 50 (a mass ratio beyond e^50) | **Error** (`mass_ratio_out_of_range`), on the specific impulse | No rocket reaches it; usually an Isp in the wrong unit (§10) |
 | Propellant over 90 % of the starting mass | Warning (`beyond_one_stage`) | More than one stage carries (§10) |
 | Specific impulse above 1,000 s | Warning (`low_thrust`): electric propulsion is too gentle for impulsive burns | A low-thrust spiral needs more Δv than an impulsive transfer (§10) |
 | RK4 energy drift > 10⁻⁶ (relative), for a future numerical propagator | Warning, with a suggestion to shorten the time step | Integrator health is shown to the user |
@@ -288,8 +289,10 @@ the 3D view" on a satellite page) without an SGP4 of its own:
   any instant can be drawn). The step is a fiftieth of a turn at the
   orbit's fastest angular rate, at perigee (the mean motion times
   √(1 + e)/(1 − e)^1.5), shortened by (6,800 km / perigee radius)^¼ for
-  high perigees, between 30 s and 10 min: an ISS ephemeris has a sample
-  every 111 s, a geostationary one every 10 min.
+  high perigees, between 30 s and 10 min, in whole milliseconds (the
+  precision the API serves times to, so no sample is served off its real
+  time): an ISS ephemeris has a sample every 111.335 s, a geostationary one
+  every 10 min.
 - **Rates, not SGP4's velocities.** Each sample carries the time
   derivative of SGP4's positions (central difference, ±0.5 s). SGP4's
   velocity output is not exactly that derivative: measured, 0.02 m/s for
@@ -362,6 +365,8 @@ p = a(1 − e²) and k = n J2 (R⊕/p)²:
 - mean anomaly: n [1 + (3/4) J2 (R⊕/p)² √(1 − e²)(3 cos² i − 1)];
 - sun-synchronous inclination: cos i = −(2/3) Ω̇☉ / k, with Ω̇☉ = 360° a
   tropical year; none beyond about 12,350 km (circular);
+- a rate slower than 10⁻⁶ °/day (a turn in a million years) stands still:
+  a polar orbit's node, a perigee at the critical inclination;
 - the node's **mean local time**: UT + (Ω − GMST)/15 h at the element
   set's epoch (TEME's x axis is the mean equinox, from which GMST is
   measured), and its drift (Ω̇ − Ω̇☉)/15 h a day.
@@ -385,9 +390,11 @@ A satellite page's transfer section (`GET /v1/analysis/satellites/{norad}/transf
 sweeps the time of flight. For each flight time, the departing satellite's
 SGP4 state at departure and the target's at arrival define Lambert's
 problem; aerospace-mcp solves it natively with Izzo's algorithm (CMDA
-2015). The arc goes the way the departing satellite moves (a
-sun-synchronous orbit is retrograde); of the direct arc and those making 1
-to 3 whole turns first (both branches), the one needing the least Δv is
+2015). The arc turns the way the departing satellite moves, judged by its
+angular momentum (a sun-synchronous orbit is retrograde; a polar one turns
+neither way about the Earth's axis, and judging by that axis sent arcs the
+wrong way round, at tens of km/s); of the direct arc and those making 1 to
+3 whole turns first (both branches), the one needing the least Δv is
 kept. The Δv is the change of velocity at each end. Arcs whose lowest
 point is below 100 km would meet the atmosphere: they are shown dashed and
 never chosen as the best. The arcs are two-body and TEME is taken as
@@ -400,6 +407,7 @@ hours.
 | Curtis Example 5.2 (μ = 398,600 km³ s⁻²) | within the four printed figures | Curtis, *Orbital Mechanics for Engineering Students* |
 | Every arc, propagated by Lagrange's f and g (independent of the solver), direct and 1–2 turns | lands within **1 m** of the target position | Kepler's equation |
 | A coplanar near-Hohmann geometry, prograde and retrograde | within 2 % of Hohmann's two tangent burns | closed form |
+| Near-polar chasers (i = 85° to 95°), a target 5° of RAAN away | the arc turns with the chaser, under 1 km/s | the solver run both ways |
 
 Example (real data, 2026-12-21): Sentinel-2A to Landsat 8, both
 sun-synchronous, needs 942 m/s (343 + 599) arriving after 3.3 h with one
@@ -417,7 +425,10 @@ m_after = m_before exp(−Δv / (Isp g0)) (Curtis ch. 11; Sutton and Biblarz,
 the propellant to carry is found) or before the first. Warnings: more than
 90 % propellant (`beyond_one_stage`), and an Isp above 1,000 s
 (`low_thrust`: electric thrusters cannot make impulsive burns, and a
-low-thrust spiral needs more Δv).
+low-thrust spiral needs more Δv). A total Δv above 50 exhaust velocities
+(a mass ratio beyond e^50) is refused on the Isp field
+(`mass_ratio_out_of_range`): no rocket reaches it, and a few hundred
+exhaust velocities more would overflow the arithmetic.
 
 | Check | Result | Reference |
 |---|---|---|

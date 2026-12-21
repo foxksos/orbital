@@ -58,7 +58,7 @@ function useCatalogSearch(text: string) {
 
 /** A real satellite's interpolated state, re-read a few times a second. */
 function useLiveReal(norad: number): RealLiveState | null | undefined {
-  const [state, setState] = useState<RealLiveState | null | undefined>(undefined);
+  const [state, setState] = useState<RealLiveState | null | undefined>(() => liveReal.get(norad));
   useEffect(() => {
     const timer = window.setInterval(() => setState(liveReal.get(norad)), LIVE_REFRESH_MS);
     return () => window.clearInterval(timer);

@@ -51,6 +51,8 @@ export function Scene({ labels }: { labels: RefObject<Map<string, HTMLElement>> 
   const reals = useRealSatelliteData();
 
   const world = useRef<Group>(null);
+  /** The followed satellite the world's offset belongs to. */
+  const heldFor = useRef<string | null>(null);
   const earth = useRef<Mesh>(null);
   const ring = useRef<Mesh>(null);
   const markers = useRef(new Map<string, Mesh>());
@@ -95,11 +97,18 @@ export function Scene({ labels }: { labels: RefObject<Map<string, HTMLElement>> 
       p.set(...temeKmToScene(state.r_km));
     }
 
-    // Floating origin: keep the followed satellite at the origin.
+    // Floating origin: keep the followed satellite at the origin. Followed but without a
+    // position this instant (its ephemeris refetching after "Now"), the last offset holds,
+    // so the camera does not land inside the Earth.
     const followed = followId ? positionOf(followId) : null;
     if (world.current) {
-      if (followed) world.current.position.copy(followed).negate();
-      else world.current.position.set(0, 0, 0);
+      if (followed) {
+        world.current.position.copy(followed).negate();
+        heldFor.current = followId;
+      } else if (heldFor.current !== followId) {
+        world.current.position.set(0, 0, 0);
+        heldFor.current = null;
+      }
     }
     const origin = world.current?.position ?? scratch.w.set(0, 0, 0);
 

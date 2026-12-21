@@ -3,7 +3,7 @@
 import { Canvas } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { useSimulation } from "@/sim/context";
-import { elementAgeText, realId, useRealSatelliteData, useSimTimeMs } from "@/sim/real";
+import { elementAgeText, noradOf, realId, useRealSatelliteData, useSimTimeMs } from "@/sim/real";
 import { type CameraMode, useView } from "@/sim/view";
 import { color } from "@/styles/tokens";
 import { AXES } from "./EciAxes";
@@ -25,6 +25,12 @@ export default function Viewport() {
   const reals = useRealSatelliteData();
   // Element-set ages in the labels follow the clock once a second.
   const nowMs = useSimTimeMs(1_000);
+
+  // A real satellite can be followed once its positions are in (not while loading or refused).
+  const selectedNorad = noradOf(selectedSatelliteId);
+  const canFollow =
+    selectedSatelliteId !== null &&
+    (selectedNorad === null || Boolean(reals.find((r) => r.norad === selectedNorad)?.data));
 
   const labelItems = useMemo(() => {
     const items: { id: string; text: string; color: string; kind: "satellite" | "axis" }[] = [];
@@ -95,7 +101,7 @@ export default function Viewport() {
               type="button"
               title={title}
               aria-pressed={cameraMode === mode}
-              disabled={mode === "follow" && selectedSatelliteId === null}
+              disabled={mode === "follow" && !canFollow}
               onClick={() => setCameraMode(mode)}
             >
               {label}

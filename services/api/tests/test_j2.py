@@ -54,7 +54,9 @@ def test_published_values() -> None:
     # The critical inclination: arccos(1 / sqrt(5)).
     assert pytest.approx(63.4349, abs=1e-4) == CRITICAL_INCLINATION_DEG
     # A polar orbit's node stands still; the ISS's turns about 5° a day, westward.
-    assert secular_rates(R_EARTH_M + 500e3, 0.0, math.pi / 2).raan == pytest.approx(0, abs=1e-20)
+    polar = secular_rates(R_EARTH_M + 500e3, 0.0, math.pi / 2)
+    assert polar.raan == pytest.approx(0, abs=1e-20)
+    assert cycle_days(polar.raan) is None  # not ~1e17 days from cos(90°) = 6e-17
     iss = secular_rates(R_EARTH_M + 420e3, 0.0005, math.radians(51.64))
     assert deg_per_day(iss.raan) == pytest.approx(-4.95, abs=0.05)
     assert cycle_days(iss.raan) == pytest.approx(72.8, abs=0.5)

@@ -17,6 +17,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
 
+from orbital.core.validity import require_mass_ratio
+
 #: Standard gravity, m/s^2 (exact): it turns a specific impulse in seconds into an
 #: exhaust velocity.
 G0_M_S2: Final = 9.80665
@@ -73,6 +75,8 @@ def budget(
     if any(not (dv >= 0 and math.isfinite(dv)) for dv in delta_vs_m_s):
         raise ValueError("every Δv must be zero or more")
     ve = isp_s * G0_M_S2
+    # Before exp(): a tiny Isp or a huge Δv would overflow it, or leave no final mass.
+    require_mass_ratio(sum(delta_vs_m_s), ve)
     mass = mass_kg if mass_is == "start" else mass_kg * math.exp(sum(delta_vs_m_s) / ve)
     burns = []
     for dv in delta_vs_m_s:

@@ -162,8 +162,13 @@ class J2Rates(BaseModel):
     arg_perigee_deg_per_day: float
     mean_motion_deg_per_day: float = Field(description="The mean anomaly's rate, with J2.")
     kepler_mean_motion_deg_per_day: float = Field(description="sqrt(mu / a^3), without J2.")
-    nodal_cycle_days: float | None = Field(description="Days for the node to turn 360°.")
-    apsidal_cycle_days: float | None = Field(description="Days for the perigee to turn 360°.")
+    nodal_cycle_days: float | None = Field(
+        description="Days for the node to turn 360°; null: it stands still (a polar orbit)."
+    )
+    apsidal_cycle_days: float | None = Field(
+        description="Days for the perigee to turn 360°; null: it stands still (critical "
+        "inclination)."
+    )
 
 
 class Sgp4Rates(BaseModel):
@@ -225,7 +230,10 @@ class LambertResponse(BaseModel):
     depart: datetime
     prograde: bool = Field(description="The arcs go the way the departing satellite moves.")
     points: list[LambertPoint] = Field(description="One per time of flight that has an arc.")
-    failed: int = Field(description="Times of flight without an arc (collinear positions).")
+    failed: int = Field(
+        description="Times of flight without an arc: collinear positions, or SGP4 could not "
+        "place the target."
+    )
     best: LambertPoint | None = Field(description="The least Δv among the safe arcs.")
     notes: list[str]
     model: AnalysisModel

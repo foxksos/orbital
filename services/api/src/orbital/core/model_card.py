@@ -30,6 +30,7 @@ from orbital.core.models import (
     ValidityLimit,
 )
 from orbital.core.propellant import ELECTRIC_ISP_S, G0_M_S2, STAGE_FRACTION_LIMIT
+from orbital.core.validity import MAX_LOG_MASS_RATIO
 
 DISCLAIMER: Final = (
     "Educational use only. ORBITAL demonstrates idealized orbital mechanics; it is not "
@@ -153,6 +154,13 @@ VALIDITY_LIMITS: Final = (
         severity="info",
         condition="Every bi-elliptic result",
         explanation="States the Δv and time difference to the cheapest two-impulse transfer.",
+    ),
+    ValidityLimit(
+        code="mass_ratio_out_of_range",
+        severity="error",
+        condition=f"Δv / (Isp g0) above {MAX_LOG_MASS_RATIO:.0f}: a mass ratio beyond "
+        f"e^{MAX_LOG_MASS_RATIO:.0f}",
+        explanation="No rocket reaches it; it is usually a specific impulse in the wrong unit.",
     ),
     ValidityLimit(
         code="beyond_one_stage",

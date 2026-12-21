@@ -122,6 +122,15 @@ def test_the_window_is_covered() -> None:
     assert padded.t_s[-1] >= 3 * 3600 + 2 * half
 
 
+def test_the_served_times_are_the_sample_times() -> None:
+    """The API rounds t_s to the millisecond: the step is whole milliseconds, so no sample is
+    served off its real time (0.5 ms would be 4 m in low orbit)."""
+    sat, epoch = _sat("iss")
+    eph = sample(sat, epoch, 24.0, pad=True)
+    assert eph.step_s == round(eph.step_s, 3)
+    assert np.abs(np.round(eph.t_s, 3) - eph.t_s).max() < 1e-6
+
+
 def test_the_sample_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     sat, epoch = _sat("iss")
     with pytest.raises(SampleLimitError, match="longer step"):

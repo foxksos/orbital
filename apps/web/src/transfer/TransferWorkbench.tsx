@@ -107,6 +107,13 @@ function Workbench() {
     return byField;
   }, [propellant.error]);
 
+  // A failure the spacecraft fields do not explain (a server error, no API) is said in the
+  // results, not left as a missing line.
+  const propellantProblem =
+    propellant.isError && Object.keys(spacecraftErrors).length === 0
+      ? `The propellant could not be computed: ${propellant.error.message}`
+      : null;
+
   const radii = [settled.fromAltitudeKm, settled.toAltitudeKm].map((a) => radiusM(a) / 1e6);
   if (scenario.selected === "bi-elliptic" && result?.intermediate_radius_m) radii.push(result.intermediate_radius_m / 1e6);
   const fitDistance = Math.min(Math.max(2.9 * Math.max(...radii), 26), 3_000);
@@ -148,7 +155,9 @@ function Workbench() {
         selected={scenario.selected}
         onSelect={(selected) => setScenario({ ...scenario, selected })}
         error={apiProblem}
-        propellant={propellant.isError ? undefined : propellant.data}
+        // A placeholder is the previous request's answer: other burns, or another spacecraft.
+        propellant={propellant.isError || propellant.isPlaceholderData ? undefined : propellant.data}
+        propellantProblem={propellantProblem}
         massIs={settled.massIs}
       />
     </div>

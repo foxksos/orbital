@@ -99,6 +99,7 @@ export function ResultsPanel({
   onSelect,
   error,
   propellant,
+  propellantProblem = null,
   massIs,
 }: {
   data: CompareResponse | undefined;
@@ -107,6 +108,8 @@ export function ResultsPanel({
   error: string | null;
   /** The rocket equation for the selected strategy's burns, once computed. */
   propellant?: PropellantResponse;
+  /** Why there is no propellant, when the spacecraft fields do not say. */
+  propellantProblem?: string | null;
   massIs: MassIs;
 }) {
   const outcome = data?.outcomes.find((o) => o.key === selected);
@@ -189,6 +192,11 @@ export function ResultsPanel({
           </ol>
           {propellant && propellant.result.burns.length === outcome.result.burns.length && (
             <PropellantSummary propellant={propellant} massIs={massIs} />
+          )}
+          {propellantProblem && (
+            <p className={styles.notice} data-severity="warning" role="alert">
+              {propellantProblem}
+            </p>
           )}
           {(outcome.notices ?? []).map((n) => (
             <p key={n.code} className={styles.notice} data-severity={n.severity}>

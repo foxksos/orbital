@@ -128,6 +128,11 @@ export function scenarioToSearch(scenario: Scenario): string {
   return `?${params.toString()}`;
 }
 
+/** A preset's orbits, keeping the spacecraft: a preset is about orbits, not the vehicle. */
+export function withPreset(current: Scenario, preset: Scenario): Scenario {
+  return { ...preset, massKg: current.massKg, massIs: current.massIs, ispS: current.ispS };
+}
+
 export type PropellantRequest = components["schemas"]["PropellantRequest"];
 
 /** The rocket equation for these burns and the scenario's spacecraft. */

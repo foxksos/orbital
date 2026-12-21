@@ -8,9 +8,11 @@ algorithm (D. Izzo, "Revisiting Lambert's problem", CMDA 2015), checked here
 against textbook examples and against Kepler propagation of each arc
 (tests/test_lambert.py).
 
-The arc goes the way the chaser moves (a sun-synchronous orbit is
-retrograde), and with enough time it may also go round the Earth a whole
-number of times first: of the arcs that exist, the one needing the least
+The arc turns the way the chaser moves (a sun-synchronous orbit is
+retrograde; a polar one turns neither way about the Earth's axis, so the
+direction is taken from the chaser's angular momentum, not its z component),
+and with enough time it may also go round the Earth a whole number of times
+first: of the arcs that exist, the one needing the least
 Δv is kept. The arcs are two-body: a first estimate of the Δv, which J2
 and drag change over hours (as on a real rendezvous, which corrects its
 course on the way). TEME is taken as inertial over the flight.
@@ -146,6 +148,20 @@ class Transfer:
         return self.min_altitude_m >= MIN_ALTITUDE_M
 
 
+def turns_with(
+    r1_m: NDArray[np.float64], v1_m_s: NDArray[np.float64], r2_m: NDArray[np.float64]
+) -> bool:
+    """Izzo's ``prograde`` flag for an arc that turns the way the chaser moves.
+
+    The flag fixes the arc's turn about +z: the short way from r1 to r2 when r1 x r2
+    points up for ``prograde`` (down otherwise), else the long way. The chaser's own
+    z component cannot choose it: near a polar orbit it is tiny, and a target in a
+    slightly different plane would then get the arc that turns against the chaser."""
+    normal = np.cross(r1_m, r2_m)
+    short_way = float(np.dot(normal, np.cross(r1_m, v1_m_s))) > 0.0
+    return (float(normal[2]) >= 0.0) == short_way
+
+
 def cheapest(
     r1_m: NDArray[np.float64],
     v1_m_s: NDArray[np.float64],
@@ -156,7 +172,7 @@ def cheapest(
 ) -> Transfer | None:
     """The transfer needing the least Δv in this time of flight, preferring arcs that stay
     above MIN_ALTITUDE_M; None if there is no arc at all."""
-    prograde = float(np.cross(r1_m, v1_m_s)[2]) >= 0.0
+    prograde = turns_with(r1_m, v1_m_s, r2_m)
     found: list[Transfer] = []
     for revolutions in range(max_revolutions + 1):
         for low_path in (True,) if revolutions == 0 else (True, False):

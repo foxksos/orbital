@@ -36,8 +36,11 @@ export function Transfer({ norad }: { norad: number }) {
     const to = Number(draft.to);
     if (!Number.isInteger(to) || to < 1) return setInvalid("The target is a NORAD catalog number.");
     if (to === norad) return setInvalid("Choose another satellite to transfer to.");
-    const departIso = utcFromLocalField(draft.depart);
-    if (draft.depart.trim() && departIso === null) return setInvalid("The departure is a date and time (UTC).");
+    const typed = utcFromLocalField(draft.depart);
+    if (draft.depart.trim() && typed === null) return setInvalid("The departure is a date and time (UTC).");
+    // "Now" is the moment of asking: Compute again later asks again, and a refetch cannot
+    // quietly move the departure.
+    const departIso = typed ?? new Date().toISOString();
     const tofMinMin = optionalNumber(draft.tofMin);
     const tofMaxMin = optionalNumber(draft.tofMax);
     if (tofMinMin === undefined || tofMaxMin === undefined) return setInvalid("Flight times are minutes, more than zero.");
@@ -92,7 +95,9 @@ export function Transfer({ norad }: { norad: number }) {
           <p className={styles.note} aria-live="polite" data-testid="transfer-best">
             {best
               ? `To ${data.to_element_set.object_name}: least Δv ${formatDeltaV(best.delta_v_ms)} (${formatDeltaV(best.delta_v1_ms)} leaving, ${formatDeltaV(best.delta_v2_ms)} arriving), arriving after ${formatDuration(best.tof_s)} at ${formatWhen(best.arrival)}, ${arcText(best)}, lowest point ${Math.round(best.min_altitude_km).toLocaleString("en-US")} km.`
-              : `To ${data.to_element_set.object_name}: no arc in this window stays above the atmosphere.`}
+              : data.points.length === 0
+                ? `To ${data.to_element_set.object_name}: no arc for any of the ${data.failed} flight times (the positions line up through the Earth's centre, or SGP4 cannot place the target).`
+                : `To ${data.to_element_set.object_name}: no arc in this window stays above the atmosphere.`}
           </p>
           {data.points.length > 1 && <TransferChart points={data.points} best={best} busy={transfer.isFetching} />}
           <ul className={styles.note}>

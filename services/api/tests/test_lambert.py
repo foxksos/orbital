@@ -127,6 +127,42 @@ def test_the_cheapest_arc_goes_the_chasers_way() -> None:
         assert best.safe
 
 
+def _circular(i_deg: float, raan_deg: float, u_deg: float) -> tuple[NDArray[np.float64], ...]:
+    """A circular 700-km orbit's state at argument of latitude u."""
+    r = R_EARTH_M + 700e3
+    v = math.sqrt(MU_EARTH_M3S2 / r)
+    i, o, u = (math.radians(x) for x in (i_deg, raan_deg, u_deg))
+    p = np.array(
+        [
+            math.cos(o) * math.cos(u) - math.sin(o) * math.sin(u) * math.cos(i),
+            math.sin(o) * math.cos(u) + math.cos(o) * math.sin(u) * math.cos(i),
+            math.sin(u) * math.sin(i),
+        ]
+    )
+    q = np.array(
+        [
+            -math.cos(o) * math.sin(u) - math.sin(o) * math.cos(u) * math.cos(i),
+            -math.sin(o) * math.sin(u) + math.cos(o) * math.cos(u) * math.cos(i),
+            math.cos(u) * math.sin(i),
+        ]
+    )
+    return r * p, v * q
+
+
+@pytest.mark.parametrize("inclination", [85.0, 89.0, 89.8, 90.0, 90.2, 91.0, 95.0])
+def test_a_near_polar_chaser_keeps_its_direction(inclination: float) -> None:
+    """Near a polar orbit the chaser's angular momentum barely points up or down; a target in
+    a plane 5 degrees of RAAN away must still be reached turning the chaser's way."""
+    r1, v1 = _circular(inclination, 0.0, 30.0)
+    r2, v2 = _circular(inclination, 5.0, 110.0)  # 80 degrees ahead
+    tof = 80 / 360 * 2 * math.pi * math.sqrt((R_EARTH_M + 700e3) ** 3 / MU_EARTH_M3S2)
+    best = cheapest(r1, v1, r2, v2, tof)
+    assert best is not None
+    assert float(np.dot(np.cross(r1, best.arc.v1_m_s), np.cross(r1, v1))) > 0
+    # A 5-degree plane change at 7.5 km/s, roughly, not a reversal at 15 km/s and more.
+    assert best.delta_v_m_s < 1_000
+
+
 # ---------------------------------------------------------------- the endpoint
 
 EPOCH = "2026-12-19T09:12:58Z"

@@ -8,6 +8,7 @@ result to say where the model's assumptions are strained. The codes match
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Final
 
 from orbital.core.constants import (
     DRAG_WARNING_ALTITUDE_M,
@@ -45,6 +46,24 @@ def require_radius(radius_m: float, loc: Loc, what: str) -> None:
             f"({km(EARTH_SOI_M)}). The Sun's gravity dominates there, so an Earth-centered "
             "two-body model does not apply.",
             loc,
+        )
+
+
+#: Beyond this Δv / (Isp g0), the mass ratio e^x is no rocket's (e^50 is about 5e21), and
+#: the numbers stop being finite soon after.
+MAX_LOG_MASS_RATIO: Final = 50.0
+
+
+def require_mass_ratio(total_delta_v_m_s: float, exhaust_velocity_m_s: float) -> None:
+    """Refuse a Δv the rocket equation cannot sensibly answer at this exhaust velocity."""
+    x = total_delta_v_m_s / exhaust_velocity_m_s
+    if not x <= MAX_LOG_MASS_RATIO:
+        raise DomainError(
+            "mass_ratio_out_of_range",
+            f"{total_delta_v_m_s:,.0f} m/s at an exhaust velocity of "
+            f"{exhaust_velocity_m_s:,.1f} m/s would need a mass ratio of e^{x:,.0f}: no "
+            "rocket carries that. Check the specific impulse, in seconds.",
+            ("isp_s",),
         )
 
 
