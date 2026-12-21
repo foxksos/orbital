@@ -1,6 +1,6 @@
 # ORBITAL: Architecture
 
-Status: **M0–M3 and R0 built**; R1–R5 planned. Companion documents:
+Status: **M0–M3 and R0–R5 built**. Companion documents:
 [ROADMAP.md](ROADMAP.md) (milestones, dependencies, MVP) and
 [SCIENCE.md](SCIENCE.md) (physical model, assumptions, validation).
 
@@ -549,6 +549,27 @@ the ISS check from the command line.
 | `…/satellites/{norad}/passes/figure` | the passes' highest elevations | `…/passes` |
 | `…/satellites/{norad}/drift/figure` | J2's rates against inclination | `…/drift` |
 | `…/satellites/{norad}/transfer/figure` | Δv against flight time | `…/transfer` |
+
+### 4.6 Research reports (R5)
+
+Decided in [ADR 0013](adr/0013-reproducible-reports.md).
+
+`orbital.reports` has one direction: database → `inputs.freeze` → `Inputs` →
+`build.build` → files. `freeze` resolves every default (time, snapshot,
+departure) and copies the element sets, their download records and the cited
+papers' bibliographic records. `build` restores those into an in-memory
+database (`Catalog.restore`, original numbers kept), calls the functions
+behind the analysis, catalog and figure endpoints, and writes `report.md`,
+`data/*.csv`, `figures/*.svg`, `references.bib`, `inputs/` and
+`manifest.json`. `bundle` reads and writes folders and zips (no clock in the
+zip) and compares a bundle with its rebuilt self.
+
+`POST /v1/reports` takes a satellite or population spec and answers with the
+zip; nothing is stored. `ReportForm` (web, `src/reports`) sends what the page
+shows: its station and pass settings and its last transfer, or the Population
+view's filters and snapshot. `orbital report satellite | population |
+regenerate | check` do the same work without the server. A catalog question
+carries its own `now` (`_Query.now`), which a report fixes.
 
 ---
 

@@ -25,7 +25,7 @@ export function utcFromLocalField(text: string): string | null {
 }
 
 /** Δv to reach another catalog satellite, by Lambert's problem over a range of flight times. */
-export function Transfer({ norad }: { norad: number }) {
+export function Transfer({ norad, onAsk }: { norad: number; onAsk?: (ask: TransferAsk) => void }) {
   const [draft, setDraft] = useState({ to: "", depart: "", tofMin: "", tofMax: "" });
   const [ask, setAsk] = useState<TransferAsk | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -48,7 +48,9 @@ export function Transfer({ norad }: { norad: number }) {
       return setInvalid("The longest flight must be longer than the shortest.");
     }
     setInvalid(null);
-    setAsk({ to, departIso, tofMinMin, tofMaxMin });
+    const next = { to, departIso, tofMinMin, tofMaxMin };
+    setAsk(next);
+    onAsk?.(next);
   };
 
   const data = transfer.data;

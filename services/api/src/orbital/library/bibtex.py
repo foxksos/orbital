@@ -103,7 +103,8 @@ def entry(paper: Paper, key: str) -> str:
     return f"@{kind}{{{key},\n{body}\n}}\n"
 
 
-def export(papers: Iterable[Paper]) -> str:
+def keyed(papers: Iterable[Paper]) -> list[tuple[str, Paper]]:
+    """Each paper with its key, unique within this list."""
     seen: dict[str, int] = {}
     entries = []
     for paper in papers:
@@ -112,5 +113,9 @@ def export(papers: Iterable[Paper]) -> str:
         seen[key] = count + 1
         if count:
             key = f"{key}{chr(ord('a') + count - 1) if count <= 26 else count}"
-        entries.append(entry(paper, key))
-    return "\n".join(entries)
+        entries.append((key, paper))
+    return entries
+
+
+def export(papers: Iterable[Paper]) -> str:
+    return "\n".join(entry(paper, key) for key, paper in keyed(papers))

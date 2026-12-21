@@ -114,3 +114,25 @@ test("the population scatter draws every object and offers its figure", async ({
     "/api/v1/data/statistics/figure?group=stations&chart=regimes&format=png",
   );
 });
+
+test("a population report downloads under the name the API gives it", async ({ page }) => {
+  await serveCatalog(page);
+  let asked: unknown = null;
+  await page.route("**/api/v1/reports", (route) => {
+    asked = route.request().postDataJSON();
+    return route.fulfill({
+      body: "zip",
+      contentType: "application/zip",
+      headers: { "content-disposition": 'attachment; filename="orbital-report-stations.zip"' },
+    });
+  });
+  await page.goto("/data");
+  await page.getByRole("button", { name: "Population" }).click();
+  await page.getByRole("button", { name: "Create a report" }).click();
+  await page.getByRole("textbox", { name: "Notes (Markdown)" }).fill("Why it matters.");
+  await expect(page.getByText("The library is empty.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download report" }).click();
+  expect((await download).suggestedFilename()).toBe("orbital-report-stations.zip");
+  expect(asked).toEqual({ kind: "population", group: "stations", snapshot: 1, notes: "Why it matters.", papers: [] });
+});

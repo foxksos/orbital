@@ -10,9 +10,10 @@ with no paid AI service.
 **Status:** the orbital-mechanics workbench (M0–M3), the research
 foundations (R0), the paper library (R1), the data explorer (R2),
 orbital analysis (R3a and R3b: SGP4, real satellites in 3D, population
-statistics, J2 drift, Lambert transfers and the rocket equation) and
+statistics, J2 drift, Lambert transfers and the rocket equation),
 research visualizations (R4: a chart and table for every analysis, each
-downloadable as a report figure) are done; reports (R5) are next.
+downloadable as a report figure) and reports that can be made again (R5)
+are done.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget,
@@ -183,6 +184,29 @@ uv run orbital analysis passes 25544 --lat 51.4779 --lon -0.0015 --days 2
 `orbital analysis validate-iss` downloads NASA's published ISS trajectory
 and shows how far SGP4 is from it, by the element set's age (SCIENCE.md
 §6.1). Add `--figure iss-check.svg` (or `.png`) to draw it too.
+
+### Reports from the command line
+
+The satellite page and the Data page's Population view end in **Create a
+report**. The same from the command line, to a new folder or a `.zip`:
+
+```bash
+uv run orbital report satellite 25544 --lat 51.4779 --lon -0.0015 --to 48274 --out iss.zip
+```
+
+```bash
+uv run orbital report population --group active --regime LEO --cite 3,7 --out leo.zip
+```
+
+A report is Markdown, CSV and figures, with its sources, assumptions and the
+papers you cite. It also carries everything it was made from, so it can be
+made again after the catalog has moved on, on any machine
+([ADR 0013](docs/adr/0013-reproducible-reports.md)). This does that and
+compares every file:
+
+```bash
+uv run orbital report check iss.zip
+```
 
 ### The paper library from the command line
 

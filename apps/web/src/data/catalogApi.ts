@@ -88,6 +88,23 @@ function figureQuery(view: CatalogView) {
   return { ...queryOf(view), sort: undefined, order: undefined };
 }
 
+/** The report of the same view, from the snapshot the page is showing. */
+export function reportSpec(view: CatalogView, snapshot: number): components["schemas"]["PopulationSpec"] {
+  const query = queryOf(view);
+  return {
+    kind: "population",
+    group: query.group,
+    snapshot,
+    regime: query.regime,
+    inclination_min: query.inclination_min,
+    inclination_max: query.inclination_max,
+    altitude_min_km: query.altitude_min_km,
+    altitude_max_km: query.altitude_max_km,
+    max_age_days: query.max_age_days,
+    q: query.q,
+  };
+}
+
 /** A population chart's figure (docs/adr/0012), for the same view the table shows. */
 export function statisticsFigure(view: CatalogView, chart: "regimes" | "inclination" | "altitude", scope?: "low" | "all"): string {
   return apiUrl("/v1/data/statistics/figure", { ...figureQuery(view), chart, scope });

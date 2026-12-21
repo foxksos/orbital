@@ -74,6 +74,7 @@ def ground_track(
     now: GroundPoint | None,
     station: tuple[float, float] | None,
     source: str,
+    mark: str = "now",
 ) -> Figure:
     """The sub-satellite points on a map: before ``now`` faded, after it in full."""
     name = track.element_set.object_name
@@ -138,7 +139,7 @@ def ground_track(
         marks.dots(ax, [now.lon_deg], [now.lat_deg], zorder=6)
         # Below the dot, where the track (which peaks at the inclination) rarely runs.
         ax.annotate(
-            f"now, {now.time.astimezone(UTC):%H:%M} UTC",
+            f"{mark}, {now.time.astimezone(UTC):%H:%M} UTC",
             (now.lon_deg, now.lat_deg),
             xytext=(0, -9),
             textcoords="offset points",
@@ -152,7 +153,7 @@ def ground_track(
     return fig
 
 
-def height(track: TrackResponse, now: GroundPoint | None, source: str) -> Figure:
+def height(track: TrackResponse, now: GroundPoint | None, source: str, mark: str = "now") -> Figure:
     """Height above the ellipsoid against time, its lowest and highest points labeled."""
     name = track.element_set.object_name
     fig, ax = page(
@@ -188,7 +189,7 @@ def height(track: TrackResponse, now: GroundPoint | None, source: str) -> Figure
                 color=style.INK,
             )
     if now is not None:
-        marks.reference_x(ax, float(marks.times([now.time])[0]), "now")
+        marks.reference_x(ax, float(marks.times([now.time])[0]), mark)
     return fig
 
 

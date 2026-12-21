@@ -252,8 +252,8 @@ population render in 155 ms (median) and are byte-identical when asked
 again; the scatter counts what the table counts in four filtered views, and
 each figure carries the numbers its endpoint serves (tests/test_figures.py).
 
-### R5: Research reports (M)
-*Depends on R1–R4.*
+### R5: Research reports (M): done
+*Depends on R1–R4.* Decided in ADR 0013.
 - A report bundle: inputs, data snapshots with their download times,
   results, figures, assumptions and citations from the library, as Markdown
   plus CSV.
@@ -261,6 +261,12 @@ each figure carries the numbers its endpoint serves (tests/test_figures.py).
   recorded inputs.
 
 **Exit:** a report regenerated from its inputs is identical.
+**Status:** met (2026-12-21). Twelve reports from the 16,954-object snapshot
+(eight real satellites, and the active group whole, fresh low orbits,
+inclinations 96–100° and Starlink) were each made again in a new process
+with an empty database: every file identical. So is one downloaded from the
+app in a browser. A test repeats it with the catalog and the cited paper
+deleted and the clock three years on.
 
 ### Later: hardening and deployment
 - Accessibility audit; performance budgets; the frame-rate check on real

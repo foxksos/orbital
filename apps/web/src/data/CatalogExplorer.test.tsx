@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CatalogExplorer } from "./CatalogExplorer";
-import { exportHref, NO_FILTERS } from "./catalogApi";
+import { exportHref, NO_FILTERS, reportSpec } from "./catalogApi";
 import { formatAge, formatNumber } from "./format";
 
 interface Call {
@@ -315,5 +315,19 @@ describe("CatalogExplorer", () => {
     fireEvent.click(await screen.findByRole("checkbox", { name: "Refresh on schedule" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ tracked: true }));
     expect(await screen.findByText(/refreshed on schedule while ORBITAL runs/)).toBeInTheDocument();
+  });
+});
+
+describe("population reports", () => {
+  it("ask for the view's own filters and the snapshot on screen", () => {
+    const view = { group: "active", filters: { ...NO_FILTERS, regime: "LEO" as const, inclinationMin: "50", q: " star " }, sort: "epoch" as const, order: "desc" as const };
+    expect(JSON.parse(JSON.stringify(reportSpec(view, 3)))).toEqual({
+      kind: "population",
+      group: "active",
+      snapshot: 3,
+      regime: "LEO",
+      inclination_min: 50,
+      q: "star",
+    });
   });
 });

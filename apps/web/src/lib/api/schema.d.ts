@@ -726,6 +726,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A report as a zip: Markdown, CSV, figures and the inputs to make it again */
+        post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1905,6 +1922,56 @@ export interface components {
                 number
             ][];
         };
+        /** PopulationSpec */
+        PopulationSpec: {
+            /** Title */
+            title?: string | null;
+            /**
+             * Notes
+             * @description Your own text, as Markdown, near the top.
+             * @default
+             */
+            notes?: string;
+            /**
+             * At
+             * @description The time the report speaks of, UTC (default: now).
+             */
+            at?: string | null;
+            /**
+             * Papers
+             * @description Library papers to cite, by id.
+             */
+            papers?: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "population";
+            /**
+             * Group
+             * @default active
+             */
+            group?: string;
+            /**
+             * Snapshot
+             * @description Default: the group's newest.
+             */
+            snapshot?: number | null;
+            /** Regime */
+            regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+            /** Inclination Min */
+            inclination_min?: number | null;
+            /** Inclination Max */
+            inclination_max?: number | null;
+            /** Altitude Min Km */
+            altitude_min_km?: number | null;
+            /** Altitude Max Km */
+            altitude_max_km?: number | null;
+            /** Max Age Days */
+            max_age_days?: number | null;
+            /** Q */
+            q?: string | null;
+        };
         /**
          * PropellantRequest
          * @description Tsiolkovsky's rocket equation for a sequence of burns.
@@ -2065,6 +2132,38 @@ export interface components {
              * @description Days from the element set's epoch to now.
              */
             epoch_age_days: number;
+        };
+        /** SatelliteSpec */
+        SatelliteSpec: {
+            /** Title */
+            title?: string | null;
+            /**
+             * Notes
+             * @description Your own text, as Markdown, near the top.
+             * @default
+             */
+            notes?: string;
+            /**
+             * At
+             * @description The time the report speaks of, UTC (default: now).
+             */
+            at?: string | null;
+            /**
+             * Papers
+             * @description Library papers to cite, by id.
+             */
+            papers?: number[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "satellite";
+            /** Norad Id */
+            norad_id: number;
+            /** @description Adds the passes over it. */
+            station?: components["schemas"]["StationSpec"] | null;
+            /** @description Adds a Lambert sweep. */
+            transfer?: components["schemas"]["TransferSpec"] | null;
         };
         /** SatellitesResponse */
         SatellitesResponse: {
@@ -2296,6 +2395,28 @@ export interface components {
             /** Height M */
             height_m: number;
         };
+        /** StationSpec */
+        StationSpec: {
+            /** Lat Deg */
+            lat_deg: number;
+            /** Lon Deg */
+            lon_deg: number;
+            /**
+             * Height M
+             * @default 0
+             */
+            height_m?: number;
+            /**
+             * Days
+             * @default 2
+             */
+            days?: number;
+            /**
+             * Min Elevation Deg
+             * @default 10
+             */
+            min_elevation_deg?: number;
+        };
         /** StatisticsResponse */
         StatisticsResponse: {
             snapshot: components["schemas"]["SnapshotInfo"];
@@ -2455,6 +2576,20 @@ export interface components {
             burns: components["schemas"]["BurnOut"][];
             /** Coasts */
             coasts: components["schemas"]["CoastOut"][];
+        };
+        /** TransferSpec */
+        TransferSpec: {
+            /** To */
+            to: number;
+            /**
+             * Depart
+             * @description UTC (default: the report's time).
+             */
+            depart?: string | null;
+            /** Tof Min S */
+            tof_min_s?: number | null;
+            /** Tof Max S */
+            tof_max_s?: number | null;
         };
         /** TransferTrajectory */
         TransferTrajectory: {
@@ -4127,6 +4262,39 @@ export interface operations {
                 content: {
                     "image/svg+xml": unknown;
                     "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SatelliteSpec"] | components["schemas"]["PopulationSpec"];
+            };
+        };
+        responses: {
+            /** @description The report's folder, zipped. Nothing is kept on the server. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             /** @description Validation Error */

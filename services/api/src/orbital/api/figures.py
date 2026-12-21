@@ -9,6 +9,7 @@ numbers the app shows. ``format`` chooses SVG (vector, for reports) or PNG
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 
@@ -18,7 +19,13 @@ from matplotlib.figure import Figure
 from orbital.analysis.passes import MAX_PASS_DAYS, MAX_TRACK_MINUTES
 from orbital.api import analysis
 from orbital.api.analysis import ElementSet, NoradId, SnapshotParam
-from orbital.api.catalog import CatalogQuery, SnapshotInfo, catalog_scatter, catalog_statistics
+from orbital.api.catalog import (
+    CatalogQuery,
+    SnapshotInfo,
+    StatisticsResponse,
+    catalog_scatter,
+    catalog_statistics,
+)
 from orbital.api.guards import same_site_only
 from orbital.api.sources import Database
 from orbital.catalog.store import Filters
@@ -45,13 +52,16 @@ FIGURE_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {
 }
 
 
-def figure_response(draw: Any, fmt: Format, stem: str) -> Response:
-    """Draw (under the lock), render, and send the figure as a download."""
+def render(draw: Callable[[], Figure], fmt: Format) -> bytes:
+    """Draw and render, under the lock."""
     with _drawing:
-        fig: Figure = draw()
-        body = canvas.render(fig, fmt)
+        return canvas.render(draw(), fmt)
+
+
+def figure_response(draw: Callable[[], Figure], fmt: Format, stem: str) -> Response:
+    """The figure as a download."""
     return Response(
-        body,
+        render(draw, fmt),
         media_type=MEDIA_TYPES[fmt],
         headers={"Content-Disposition": f'attachment; filename="{canvas.filename(stem, fmt)}"'},
     )
@@ -89,6 +99,19 @@ def catalog_source(snapshot: SnapshotInfo, f: Filters) -> str:
     )
 
 
+PopulationChart = Literal["regimes", "inclination", "altitude"]
+
+
+def population_figure(
+    stats: StatisticsResponse, chart: PopulationChart, scope: population.Scope, source: str
+) -> Figure:
+    if chart == "regimes":
+        return population.regimes(stats, source)
+    if chart == "inclination":
+        return population.inclination(stats, source)
+    return population.altitude(stats, scope, source)
+
+
 @router.get(
     "/v1/data/statistics/figure",
     operation_id="catalogStatisticsFigure",
@@ -100,22 +123,14 @@ def statistics_figure(
     request: Request,
     conn: Database,
     query: CatalogQuery,
-    chart: Annotated[Literal["regimes", "inclination", "altitude"], Query()],
+    chart: Annotated[PopulationChart, Query()],
     scope: ScopeParam = "low",
     fmt: FormatParam = "svg",
 ) -> Response:
     stats = catalog_statistics(request, conn, query)
     source = catalog_source(stats.snapshot, query.filters)
-
-    def draw() -> Figure:
-        if chart == "regimes":
-            return population.regimes(stats, source)
-        if chart == "inclination":
-            return population.inclination(stats, source)
-        return population.altitude(stats, scope, source)
-
     stem = f"{stats.snapshot.group}-{chart}" + (f"-{scope}" if chart == "altitude" else "")
-    return figure_response(draw, fmt, stem)
+    return figure_response(lambda: population_figure(stats, chart, scope, source), fmt, stem)
 
 
 @router.get(
@@ -159,6 +174,36 @@ def element_set_source(es: ElementSet, role: str = "") -> str:
 MODEL_SOURCE: Final = "SGP4 (WGS-72, TEME); Earth orientation from Astropy's bundled IERS data."
 
 
+# What each figure's source line says (reports draw with the same words).
+
+
+def track_source(data: analysis.TrackResponse, chart: Literal["map", "height"]) -> str:
+    source = f"{element_set_source(data.element_set)} {MODEL_SOURCE}"
+    return f"{source} {land.SOURCE}" if chart == "map" else source
+
+
+def passes_source(data: analysis.PassesResponse) -> str:
+    return (
+        f"{element_set_source(data.element_set)} {MODEL_SOURCE} Elevations are geometric "
+        "(no refraction)."
+    )
+
+
+def drift_source(data: analysis.DriftResponse) -> str:
+    return (
+        f"{element_set_source(data.element_set)} First-order secular J2 rates (closed form) at "
+        "SGP4's Brouwer mean semi-major axis and eccentricity."
+    )
+
+
+def transfer_source(data: analysis.LambertResponse) -> str:
+    return (
+        f"{element_set_source(data.from_element_set, 'From ')} "
+        f"{element_set_source(data.to_element_set, 'To ')} Positions by SGP4; arcs by Izzo's "
+        "Lambert solver (aerospace-mcp), two-body."
+    )
+
+
 @router.get(
     "/v1/analysis/satellites/{norad_id}/track/figure",
     operation_id="satelliteTrackFigure",
@@ -188,11 +233,11 @@ def track_figure(
     station = (
         (station_lat, station_lon) if station_lat is not None and station_lon is not None else None
     )
-    source = f"{element_set_source(data.element_set)} {MODEL_SOURCE}"
+    source = track_source(data, chart)
 
     def draw() -> Figure:
         if chart == "map":
-            return satellite.ground_track(data, here, station, f"{source} {land.SOURCE}")
+            return satellite.ground_track(data, here, station, source)
         return satellite.height(data, here, source)
 
     return figure_response(draw, fmt, f"{norad_id}-{'track' if chart == 'map' else 'height'}")
@@ -221,10 +266,7 @@ def passes_figure(
     data = analysis.passes(
         norad_id, request, conn, lat, lon, height_m, min_elevation, days, start, snapshot
     )
-    source = (
-        f"{element_set_source(data.element_set)} {MODEL_SOURCE} Elevations are geometric "
-        "(no refraction)."
-    )
+    source = passes_source(data)
     return figure_response(lambda: satellite.passes(data, source), fmt, f"{norad_id}-passes")
 
 
@@ -243,10 +285,7 @@ def drift_figure(
     fmt: FormatParam = "svg",
 ) -> Response:
     data = analysis.drift(norad_id, request, conn, snapshot)
-    source = (
-        f"{element_set_source(data.element_set)} First-order secular J2 rates (closed form) at "
-        "SGP4's Brouwer mean semi-major axis and eccentricity."
-    )
+    source = drift_source(data)
     return figure_response(lambda: satellite.drift(data, source), fmt, f"{norad_id}-drift")
 
 
@@ -269,11 +308,7 @@ def transfer_figure(
     fmt: FormatParam = "svg",
 ) -> Response:
     data = analysis.transfer(norad_id, request, conn, to, depart, tof_min_s, tof_max_s, steps)
-    source = (
-        f"{element_set_source(data.from_element_set, 'From ')} "
-        f"{element_set_source(data.to_element_set, 'To ')} Positions by SGP4; arcs by Izzo's "
-        "Lambert solver (aerospace-mcp), two-body."
-    )
+    source = transfer_source(data)
     return figure_response(
         lambda: satellite.transfer(data, source), fmt, f"{norad_id}-to-{to}-transfer"
     )

@@ -179,6 +179,36 @@ class Catalog:
         assert snapshot is not None
         return snapshot
 
+    def restore(self, snapshot: Snapshot, license: str, records: Sequence[GpRecord]) -> None:
+        """Put recorded element sets back under their own snapshot and download numbers.
+
+        For a report's private database: ``snapshot.objects`` stays what the download held,
+        though ``records`` may be only the element sets the report used."""
+        columns = ", ".join(_RECORD_FIELDS)
+        marks = ", ".join("?" for _ in _RECORD_FIELDS)
+        with self._transaction():
+            self.conn.execute(
+                "INSERT OR IGNORE INTO fetches (id, source, url, requested_at, outcome, sha256, "
+                "license) VALUES (?, 'celestrak', ?, ?, 'downloaded', ?, ?)",
+                (
+                    snapshot.fetch_id,
+                    snapshot.url,
+                    snapshot.downloaded_at,
+                    snapshot.sha256,
+                    license,
+                ),
+            )
+            names = [f.name for f in fields(Snapshot)]
+            self.conn.execute(
+                f"INSERT INTO gp_snapshots ({', '.join(names)}) "
+                f"VALUES ({', '.join('?' for _ in names)})",
+                [getattr(snapshot, n) for n in names],
+            )
+            self.conn.executemany(
+                f"INSERT INTO gp_elements (snapshot_id, {columns}) VALUES (?, {marks})",
+                [(snapshot.id, *(getattr(r, f) for f in _RECORD_FIELDS)) for r in records],
+            )
+
     def prune(self, group: str, keep: int = KEEP_SNAPSHOTS) -> list[int]:
         """Drop all but the newest ``keep`` snapshots of a group, and their files."""
         old = self.snapshots(group)[keep:]

@@ -48,6 +48,8 @@ function figureOf(testId: string): URL {
 }
 let stateStatus = 200;
 let transferEmpty = false;
+let reported: unknown = null;
+let reportRefused = false;
 
 function stubApi() {
   calls = [];
@@ -65,6 +67,17 @@ function stubApi() {
     vi.fn(async (request: Request) => {
       const url = new URL(request.url);
       calls.push({ path: url.pathname, params: url.searchParams });
+      if (url.pathname.endsWith("/library/papers")) {
+        const paper = { id: 7, title: "Report #3", authors: ["Vallado, D.", "Crawford, P."], year: 2006, tags: [] };
+        return Response.json({ papers: [paper], total: 1, limit: 8, offset: 0 });
+      }
+      if (url.pathname.endsWith("/reports")) {
+        reported = await request.json();
+        if (reportRefused) {
+          return Response.json({ detail: [{ type: "report_refused", loc: [], msg: "There is no paper 7 in the library." }] }, { status: 422 });
+        }
+        return new Response("zip", { headers: { "content-disposition": 'attachment; filename="orbital-report-25544.zip"' } });
+      }
       if (url.pathname.endsWith("/state")) {
         if (stateStatus !== 200) {
           return Response.json(
@@ -206,6 +219,8 @@ function renderView(norad = 25544) {
 beforeEach(() => {
   stateStatus = 200;
   transferEmpty = false;
+  reported = null;
+  reportRefused = false;
   window.localStorage.clear();
   stubApi();
 });
@@ -405,6 +420,37 @@ describe("SatelliteView", () => {
     expect(figure.searchParams.get("lat")).toBe("51.4779");
     // The station is on the map's figure too.
     expect(figureOf("ground-track-chart").searchParams.get("station_lat")).toBe("51.4779");
+  });
+
+  it("makes a report of what the page shows, and says when the API refuses", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
+    window.localStorage.setItem("orbital.groundStation", JSON.stringify({ lat: 51.4779, lon: -0.0015, heightM: 46 }));
+    renderView();
+    const transfer = await screen.findByRole("form", { name: "Transfer" });
+    fireEvent.change(within(transfer).getByLabelText("To NORAD"), { target: { value: "48274" } });
+    fireEvent.change(within(transfer).getByLabelText("Leave (UTC)"), { target: { value: "2026-12-20T12:00" } });
+    fireEvent.change(within(transfer).getByLabelText("to min"), { target: { value: "150" } });
+    fireEvent.click(within(transfer).getByRole("button", { name: "Compute" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Days" }), { target: { value: "3" } });
+    const report = screen.getByTestId("report");
+    expect(report).toHaveTextContent("your station (whose coordinates it will show), the transfer to NORAD 48274");
+    fireEvent.click(within(report).getByRole("button", { name: "Create a report" }));
+    fireEvent.change(within(report).getByRole("textbox", { name: "Title" }), { target: { value: " ISS study " } });
+    fireEvent.click(await within(report).findByRole("checkbox", { name: "Report #3 · Vallado, D. et al. · 2006" }));
+    fireEvent.click(within(report).getByRole("button", { name: "Download report" }));
+    expect(await within(report).findByRole("status")).toHaveTextContent("Downloaded orbital-report-25544.zip.");
+    expect(reported).toEqual({
+      kind: "satellite",
+      norad_id: 25544,
+      title: "ISS study",
+      notes: "",
+      papers: [7],
+      station: { lat_deg: 51.4779, lon_deg: -0.0015, height_m: 46, days: 3, min_elevation_deg: 10 },
+      transfer: { to: 48274, depart: "2026-12-20T12:00:00.000Z", tof_max_s: 9000 },
+    });
+    reportRefused = true;
+    fireEvent.click(within(report).getByRole("button", { name: "Download report" }));
+    expect(await within(report).findByRole("alert")).toHaveTextContent("There is no paper 7 in the library.");
   });
 
   it("refuses an impossible station", async () => {

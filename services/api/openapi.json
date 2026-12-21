@@ -4127,6 +4127,63 @@
           }
         }
       }
+    },
+    "/v1/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "A report as a zip: Markdown, CSV, figures and the inputs to make it again",
+        "operationId": "createReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SatelliteSpec"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PopulationSpec"
+                  }
+                ],
+                "title": "Spec",
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "satellite": "#/components/schemas/SatelliteSpec",
+                    "population": "#/components/schemas/PopulationSpec"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The report's folder, zipped. Nothing is kept on the server.",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7092,6 +7149,174 @@
         "title": "PolylineOut",
         "description": "ECI positions for drawing, rounded to the millimeter."
       },
+      "PopulationSpec": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Notes",
+            "description": "Your own text, as Markdown, near the top.",
+            "default": ""
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "The time the report speaks of, UTC (default: now)."
+          },
+          "papers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Papers",
+            "description": "Library papers to cite, by id."
+          },
+          "kind": {
+            "type": "string",
+            "const": "population",
+            "title": "Kind",
+            "default": "population"
+          },
+          "group": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Group",
+            "default": "active"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot",
+            "description": "Default: the group's newest."
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "LEO",
+                  "MEO",
+                  "GEO",
+                  "HEO",
+                  "Other",
+                  "Unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "inclination_min": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclination Min"
+          },
+          "inclination_max": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclination Max"
+          },
+          "altitude_min_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": -7000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude Min Km"
+          },
+          "altitude_max_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000000.0,
+                "minimum": -7000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude Max Km"
+          },
+          "max_age_days": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Age Days"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PopulationSpec"
+      },
       "PropellantRequest": {
         "properties": {
           "delta_vs_ms": {
@@ -7470,6 +7695,91 @@
           "epoch_age_days"
         ],
         "title": "Satellite"
+      },
+      "SatelliteSpec": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Notes",
+            "description": "Your own text, as Markdown, near the top.",
+            "default": ""
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At",
+            "description": "The time the report speaks of, UTC (default: now)."
+          },
+          "papers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Papers",
+            "description": "Library papers to cite, by id."
+          },
+          "kind": {
+            "type": "string",
+            "const": "satellite",
+            "title": "Kind",
+            "default": "satellite"
+          },
+          "norad_id": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 1.0,
+            "title": "Norad Id"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Adds the passes over it."
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransferSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Adds a Lambert sweep."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "norad_id"
+        ],
+        "title": "SatelliteSpec"
       },
       "SatellitesResponse": {
         "properties": {
@@ -8017,6 +8327,50 @@
         ],
         "title": "Station"
       },
+      "StationSpec": {
+        "properties": {
+          "lat_deg": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat Deg"
+          },
+          "lon_deg": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon Deg"
+          },
+          "height_m": {
+            "type": "number",
+            "maximum": 9000.0,
+            "minimum": -500.0,
+            "title": "Height M",
+            "default": 0.0
+          },
+          "days": {
+            "type": "number",
+            "maximum": 10.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Days",
+            "default": 2.0
+          },
+          "min_elevation_deg": {
+            "type": "number",
+            "maximum": 89.0,
+            "minimum": 0.0,
+            "title": "Min Elevation Deg",
+            "default": 10.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lat_deg",
+          "lon_deg"
+        ],
+        "title": "StationSpec"
+      },
       "StatisticsResponse": {
         "properties": {
           "snapshot": {
@@ -8434,6 +8788,61 @@
           "coasts"
         ],
         "title": "TransferResult"
+      },
+      "TransferSpec": {
+        "properties": {
+          "to": {
+            "type": "integer",
+            "maximum": 999999999.0,
+            "minimum": 1.0,
+            "title": "To"
+          },
+          "depart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depart",
+            "description": "UTC (default: the report's time)."
+          },
+          "tof_min_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 864000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tof Min S"
+          },
+          "tof_max_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 864000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tof Max S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "title": "TransferSpec"
       },
       "TransferTrajectory": {
         "properties": {

@@ -258,8 +258,10 @@ class _Query(BaseModel):
     group: str | None
     snapshot: int | None
     filters: Filters
-    sort: SortKey
-    descending: bool
+    sort: SortKey = "name"
+    descending: bool = False
+    #: When the question is asked (Unix time): ages count from here. A report fixes it.
+    now: float = Field(default_factory=time.time)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -383,7 +385,7 @@ def list_satellites(
 ) -> SatellitesResponse:
     catalog = _catalog(request, conn)
     snapshot = _snapshot_for(catalog, query.group, query.snapshot)
-    now = time.time()
+    now = query.now
     rows, total = catalog.query(
         snapshot.id,
         query.filters,
@@ -414,7 +416,7 @@ def list_satellites(
 def export_satellites(request: Request, conn: Database, query: CatalogQuery) -> PlainTextResponse:
     catalog = _catalog(request, conn)
     snapshot = _snapshot_for(catalog, query.group, query.snapshot)
-    now = time.time()
+    now = query.now
     rows, _ = catalog.query(
         snapshot.id,
         query.filters,
@@ -471,7 +473,7 @@ def _histogram(
 def catalog_statistics(request: Request, conn: Database, query: CatalogQuery) -> StatisticsResponse:
     catalog = _catalog(request, conn)
     snapshot = _snapshot_for(catalog, query.group, query.snapshot)
-    p = population(catalog, snapshot.id, query.filters, now=time.time())
+    p = population(catalog, snapshot.id, query.filters, now=query.now)
     return StatisticsResponse(
         snapshot=_info(snapshot),
         total=p.total,
@@ -509,7 +511,7 @@ def _cell(c: StatCell) -> Cell:
 def catalog_scatter(request: Request, conn: Database, query: CatalogQuery) -> ScatterResponse:
     catalog = _catalog(request, conn)
     snapshot = _snapshot_for(catalog, query.group, query.snapshot)
-    s = scatter(catalog, snapshot.id, query.filters, now=time.time())
+    s = scatter(catalog, snapshot.id, query.filters, now=query.now)
     return ScatterResponse(
         snapshot=_info(snapshot),
         total=s.total,

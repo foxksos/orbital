@@ -7,9 +7,10 @@ import { HistogramChart } from "@/charts/HistogramChart";
 import { axisFormatter, linearScale } from "@/charts/scales";
 import { useWidth } from "@/charts/useWidth";
 import { color } from "@/styles/tokens";
-import { type CatalogView, type StatisticsResponse, statisticsFigure, useStatistics } from "./catalogApi";
+import { type CatalogView, reportSpec, type StatisticsResponse, statisticsFigure, useStatistics } from "./catalogApi";
 import styles from "./Catalog.module.css";
 import { formatNumber } from "./format";
+import { ReportForm } from "@/reports/ReportForm";
 import { PopulationScatter } from "./PopulationScatter";
 
 type RegimeCount = StatisticsResponse["regimes"][number];
@@ -217,6 +218,7 @@ export function Population({ view, enabled }: { view: CatalogView; enabled: bool
       />
       <PopulationScatter view={view} scope={scope} actions={<ScopeSwitch scope={scope} onScope={setScope} />} />
       <p className={styles.meta}>{data.model}</p>
+      <ReportForm spec={() => reportSpec(view, data.snapshot.id)} contents="these counts, charts and every object behind them" />
     </div>
   );
 }

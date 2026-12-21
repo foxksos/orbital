@@ -11,11 +11,14 @@ import {
   type PassesResponse,
   passesFigure,
   type Station,
+  type TransferAsk,
   trackFigure,
   usePasses,
   useSatelliteState,
   useTrack,
 } from "./api";
+import { ReportForm } from "@/reports/ReportForm";
+import type { ReportSpec } from "@/reports/api";
 import { Drift } from "./Drift";
 import { GroundTrackMap } from "./GroundTrackMap";
 import { HeightChart } from "./HeightChart";
@@ -83,14 +86,29 @@ function PassesTable({ data }: { data: PassesResponse }) {
   );
 }
 
-function Passes({ norad, station, onStation }: { norad: number; station: Station | null; onStation: (s: Station) => void }) {
+interface PassSettings {
+  days: number;
+  minElevation: number;
+}
+
+function Passes({
+  norad,
+  station,
+  onStation,
+  settings: { days, minElevation },
+  onSettings,
+}: {
+  norad: number;
+  station: Station | null;
+  onStation: (s: Station) => void;
+  settings: PassSettings;
+  onSettings: (s: PassSettings) => void;
+}) {
   const [draft, setDraft] = useState({
     lat: station ? String(station.lat) : "",
     lon: station ? String(station.lon) : "",
     height: station ? String(station.heightM) : "0",
   });
-  const [days, setDays] = useState(2);
-  const [minElevation, setMinElevation] = useState(10);
   const [invalid, setInvalid] = useState<string | null>(null);
   const passes = usePasses(norad, station, days, minElevation);
 
@@ -128,11 +146,11 @@ function Passes({ norad, station, onStation }: { norad: number; station: Station
         </label>
         <label>
           Min. elevation °
-          <input inputMode="decimal" value={minElevation} onChange={(e) => setMinElevation(Math.min(89, Math.max(0, Number(e.target.value) || 0)))} />
+          <input inputMode="decimal" value={minElevation} onChange={(e) => onSettings({ days, minElevation: Math.min(89, Math.max(0, Number(e.target.value) || 0)) })} />
         </label>
         <label>
           Days
-          <input inputMode="numeric" value={days} onChange={(e) => setDays(Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1))))} />
+          <input inputMode="numeric" value={days} onChange={(e) => onSettings({ minElevation, days: Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1))) })} />
         </label>
         <button type="submit" className={styles.primary}>
           Find passes
@@ -172,6 +190,8 @@ export default function SatelliteView({ norad }: { norad: number }) {
   // The track's window is fixed for the visit: the last orbit and the next two.
   const [opened] = useState(() => Date.now());
   const [station, setStation] = useState<Station | null>(() => savedStation());
+  const [passSettings, setPassSettings] = useState<PassSettings>({ days: 2, minElevation: 10 });
+  const [transfer, setTransfer] = useState<TransferAsk | null>(null);
   const period = state.data?.element_set.period_min ?? null;
   const startIso = period ? new Date(opened - period * 60_000).toISOString() : null;
   const minutes = period ? Math.min(3 * period, 4320) : 0;
@@ -195,6 +215,32 @@ export default function SatelliteView({ norad }: { norad: number }) {
 
   const s = state.data;
   const es = s.element_set;
+  // The report asks what the page asked: its station and pass settings, its transfer.
+  const report = (): ReportSpec => ({
+    kind: "satellite",
+    norad_id: norad,
+    station: station
+      ? {
+          lat_deg: station.lat,
+          lon_deg: station.lon,
+          height_m: station.heightM,
+          days: passSettings.days,
+          min_elevation_deg: passSettings.minElevation,
+        }
+      : undefined,
+    transfer: transfer
+      ? {
+          to: transfer.to,
+          depart: transfer.departIso,
+          tof_min_s: transfer.tofMinMin !== null ? transfer.tofMinMin * 60 : undefined,
+          tof_max_s: transfer.tofMaxMin !== null ? transfer.tofMaxMin * 60 : undefined,
+        }
+      : undefined,
+  });
+  const contents =
+    "this satellite's position, ground track and J2 drift" +
+    (station ? ", its passes over your station (whose coordinates it will show)" : "") +
+    (transfer ? `, the transfer to NORAD ${transfer.to}` : "");
   return (
     <article className={dataStyles.page}>
       <header className={styles.header}>
@@ -265,11 +311,13 @@ export default function SatelliteView({ norad }: { norad: number }) {
         </>
       )}
 
-      <Passes norad={norad} station={station} onStation={setStation} />
+      <Passes norad={norad} station={station} onStation={setStation} settings={passSettings} onSettings={setPassSettings} />
 
       <Drift norad={norad} />
 
-      <Transfer norad={norad} />
+      <Transfer norad={norad} onAsk={setTransfer} />
+
+      <ReportForm spec={report} contents={contents} />
 
       <h2 className={dataStyles.heading}>Model</h2>
       <ul className={styles.note} data-testid="model">
