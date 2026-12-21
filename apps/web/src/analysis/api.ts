@@ -10,6 +10,22 @@ export type TrackResponse = components["schemas"]["TrackResponse"];
 export type PassesResponse = components["schemas"]["PassesResponse"];
 export type GroundPoint = components["schemas"]["GroundPoint"];
 export type PassOut = components["schemas"]["PassOut"];
+export type EphemerisResponse = components["schemas"]["EphemerisResponse"];
+export type DriftResponse = components["schemas"]["DriftResponse"];
+export type LambertResponse = components["schemas"]["LambertResponse"];
+export type LambertPoint = components["schemas"]["LambertPoint"];
+
+/** What a transfer sweep asks for (minutes; null: the API's defaults). */
+export interface TransferAsk {
+  to: number;
+  departIso: string | null;
+  tofMinMin: number | null;
+  tofMaxMin: number | null;
+}
+export type ElementSet = components["schemas"]["ElementSet"];
+
+/** The longest ephemeris the API serves (hours). */
+export const MAX_EPHEMERIS_HOURS = 240;
 
 export interface Station {
   lat: number;
@@ -48,6 +64,47 @@ export function useSatelliteState(norad: number) {
   });
 }
 
+/** Δv to reach another satellite over a range of flight times (Lambert), once asked. */
+export function useTransfer(norad: number, ask: TransferAsk | null) {
+  return useQuery({
+    queryKey: ["analysis", "transfer", norad, ask],
+    enabled: ask !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await createApiClient().GET("/v1/analysis/satellites/{norad_id}/transfer", {
+        params: {
+          path: { norad_id: norad },
+          query: {
+            to: ask!.to,
+            depart: ask!.departIso ?? undefined,
+            tof_min_s: ask!.tofMinMin !== null ? ask!.tofMinMin * 60 : undefined,
+            tof_max_s: ask!.tofMaxMin !== null ? ask!.tofMaxMin * 60 : undefined,
+          },
+        },
+      });
+      if (!data) throw new AnalysisError(message(error, "The transfer could not be computed."));
+      return data;
+    },
+  });
+}
+
+/** How the orbit's plane and perigee turn under J2 (fixed for an element set). */
+export function useDrift(norad: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["analysis", "drift", norad],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await createApiClient().GET("/v1/analysis/satellites/{norad_id}/drift", {
+        params: { path: { norad_id: norad } },
+      });
+      if (!data) throw new AnalysisError(message(error, "The drift could not be computed."));
+      return data;
+    },
+  });
+}
+
 /** The ground track from `startIso` for `minutes`. */
 export function useTrack(norad: number, startIso: string | null, minutes: number, stepS: number) {
   return useQuery({
@@ -80,6 +137,21 @@ export function usePasses(norad: number, station: Station | null, days: number, 
       return data;
     },
   });
+}
+
+/**
+ * SGP4 states for the 3D view, from ``startMs`` for ``hours`` plus half an
+ * orbit either side (so the orbit around any instant can be drawn).
+ */
+export async function fetchEphemeris(norad: number, startMs: number, hours: number): Promise<EphemerisResponse> {
+  const { data, error, response } = await createApiClient().GET("/v1/analysis/satellites/{norad_id}/ephemeris", {
+    params: {
+      path: { norad_id: norad },
+      query: { start: new Date(startMs).toISOString(), hours: Math.min(hours, MAX_EPHEMERIS_HOURS), pad: true },
+    },
+  });
+  if (!data) throw new AnalysisError(message(error, "The satellite's positions could not be computed."), response.status);
+  return data;
 }
 
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];

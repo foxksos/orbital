@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/maneuvers/propellant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propellant for a sequence of burns, by the rocket equation */
+        post: operations["propellantBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources": {
         parameters: {
             query?: never;
@@ -454,6 +471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/data/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Population statistics of the filtered element sets: regimes, altitude, inclination */
+        get: operations["catalogStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/data/snapshots": {
         parameters: {
             query?: never;
@@ -514,6 +548,57 @@ export interface paths {
         };
         /** Passes of a satellite over a ground station, by SGP4 */
         get: operations["satellitePasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/ephemeris": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SGP4 states on a regular grid, for animation in the 3D view */
+        get: operations["satelliteEphemeris"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the orbit's plane and perigee turn under J2, and where its node is from the Sun */
+        get: operations["satelliteDrift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Δv to reach another satellite, by Lambert's problem, over a range of flight times */
+        get: operations["satelliteTransfer"];
         put?: never;
         post?: never;
         delete?: never;
@@ -682,6 +767,17 @@ export interface components {
                 number
             ];
         };
+        /** BurnPropellantOut */
+        BurnPropellantOut: {
+            /** Delta V Ms */
+            delta_v_ms: number;
+            /** Mass Before Kg */
+            mass_before_kg: number;
+            /** Propellant Kg */
+            propellant_kg: number;
+            /** Mass After Kg */
+            mass_after_kg: number;
+        };
         /** CentralBody */
         CentralBody: {
             /**
@@ -777,6 +873,24 @@ export interface components {
              */
             version: string | null;
         };
+        /** DriftResponse */
+        DriftResponse: {
+            element_set: components["schemas"]["ElementSet"];
+            mean_elements: components["schemas"]["MeanElements"];
+            /** @description First-order J2 secular rates (closed form, SI constants). */
+            j2: components["schemas"]["J2Rates"];
+            /** @description SGP4's own secular rates (J2, J2 squared and J4). */
+            sgp4: components["schemas"]["Sgp4Rates"];
+            sun: components["schemas"]["SunRelation"];
+            /**
+             * Critical Inclination Deg
+             * @description Where the perigee stands still: 63.43° (prograde) or 116.57° (retrograde).
+             */
+            critical_inclination_deg: number;
+            /** Notes */
+            notes: string[];
+            model: components["schemas"]["AnalysisModel"];
+        };
         /** ElementSet */
         ElementSet: {
             /** Norad Id */
@@ -801,6 +915,47 @@ export interface components {
             /** Period Min */
             period_min: number | null;
             snapshot: components["schemas"]["SnapshotInfo"];
+        };
+        /**
+         * EphemerisResponse
+         * @description TEME states on a regular grid, for interpolation (cubic Hermite with the velocities).
+         */
+        EphemerisResponse: {
+            element_set: components["schemas"]["ElementSet"];
+            /**
+             * Frame
+             * @description TEME: SGP4's frame. Rotate by GMST (IAU 1982) to the Earth.
+             */
+            frame: string;
+            /**
+             * Start
+             * Format: date-time
+             * @description The time of t_s = 0 (UTC).
+             */
+            start: string;
+            /** Step S */
+            step_s: number;
+            /**
+             * T S
+             * @description Seconds from start; times SGP4 cannot reach left out.
+             */
+            t_s: number[];
+            /**
+             * R Km
+             * @description SGP4 positions, to the metre.
+             */
+            r_km: number[][];
+            /**
+             * V Km S
+             * @description The time derivative of the positions (central difference of SGP4, +-0.5 s): what Hermite interpolation needs. SGP4's own velocity output differs from it by a few cm/s in low orbit and up to about 15 m/s for deep-space orbits.
+             */
+            v_km_s: number[][];
+            /**
+             * Interpolation Error M
+             * @description Largest distance between cubic Hermite interpolation of these states and SGP4 itself, at three points in every interval.
+             */
+            interpolation_error_m: number;
+            model: components["schemas"]["AnalysisModel"];
         };
         /** ErrorOut */
         ErrorOut: {
@@ -949,6 +1104,40 @@ export interface components {
             dependencies: components["schemas"]["DependencyVersion"][];
             storage: components["schemas"]["StorageStatus"];
         };
+        /** HistogramOut */
+        HistogramOut: {
+            /** Quantity */
+            quantity: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Scale
+             * @enum {string}
+             */
+            scale: "linear" | "log";
+            /**
+             * Edges
+             * @description Bin edges: bins are [edge, next edge), the last one closed.
+             */
+            edges: number[];
+            /** Counts */
+            counts: number[];
+            /**
+             * Below
+             * @description Objects under the first edge.
+             */
+            below: number;
+            /**
+             * Above
+             * @description Objects over the last edge.
+             */
+            above: number;
+            /**
+             * Unknown
+             * @description Objects without this value.
+             */
+            unknown: number;
+        };
         /**
          * HohmannRequest
          * @description Coplanar transfer: both orbits must have the same inclination.
@@ -991,6 +1180,110 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** J2Rates */
+        J2Rates: {
+            /**
+             * Raan Deg Per Day
+             * @description Nodal regression: negative turns westward.
+             */
+            raan_deg_per_day: number;
+            /** Arg Perigee Deg Per Day */
+            arg_perigee_deg_per_day: number;
+            /**
+             * Mean Motion Deg Per Day
+             * @description The mean anomaly's rate, with J2.
+             */
+            mean_motion_deg_per_day: number;
+            /**
+             * Kepler Mean Motion Deg Per Day
+             * @description sqrt(mu / a^3), without J2.
+             */
+            kepler_mean_motion_deg_per_day: number;
+            /**
+             * Nodal Cycle Days
+             * @description Days for the node to turn 360°.
+             */
+            nodal_cycle_days: number | null;
+            /**
+             * Apsidal Cycle Days
+             * @description Days for the perigee to turn 360°.
+             */
+            apsidal_cycle_days: number | null;
+        };
+        /** LambertPoint */
+        LambertPoint: {
+            /**
+             * Tof S
+             * @description Time of flight.
+             */
+            tof_s: number;
+            /**
+             * Arrival
+             * Format: date-time
+             */
+            arrival: string;
+            /**
+             * Delta V Ms
+             * @description Both burns: leaving, then matching the target.
+             */
+            delta_v_ms: number;
+            /** Delta V1 Ms */
+            delta_v1_ms: number;
+            /** Delta V2 Ms */
+            delta_v2_ms: number;
+            /**
+             * Revolutions
+             * @description Whole turns about the Earth before arrival.
+             */
+            revolutions: number;
+            /**
+             * Branch
+             * @description direct, or for whole turns the low or high path.
+             */
+            branch: string;
+            /** Transfer Angle Deg */
+            transfer_angle_deg: number;
+            /**
+             * Min Altitude Km
+             * @description The arc's lowest point above the equator radius.
+             */
+            min_altitude_km: number;
+            /**
+             * Safe
+             * @description The arc stays above 100 km.
+             */
+            safe: boolean;
+        };
+        /** LambertResponse */
+        LambertResponse: {
+            from_element_set: components["schemas"]["ElementSet"];
+            to_element_set: components["schemas"]["ElementSet"];
+            /**
+             * Depart
+             * Format: date-time
+             */
+            depart: string;
+            /**
+             * Prograde
+             * @description The arcs go the way the departing satellite moves.
+             */
+            prograde: boolean;
+            /**
+             * Points
+             * @description One per time of flight that has an arc.
+             */
+            points: components["schemas"]["LambertPoint"][];
+            /**
+             * Failed
+             * @description Times of flight without an arc (collinear positions).
+             */
+            failed: number;
+            /** @description The least Δv among the safe arcs. */
+            best: components["schemas"]["LambertPoint"] | null;
+            /** Notes */
+            notes: string[];
+            model: components["schemas"]["AnalysisModel"];
+        };
         /** LibraryStats */
         LibraryStats: {
             /** Total */
@@ -1005,6 +1298,22 @@ export interface components {
             year_max: number | null;
             /** Tags */
             tags: components["schemas"]["TagCount"][];
+        };
+        /**
+         * MeanElements
+         * @description SGP4's Brouwer mean elements at the element set's epoch (TEME).
+         */
+        MeanElements: {
+            /** Semi Major Axis Km */
+            semi_major_axis_km: number;
+            /** Eccentricity */
+            eccentricity: number;
+            /** Inclination Deg */
+            inclination_deg: number;
+            /** Raan Deg */
+            raan_deg: number;
+            /** Arg Perigee Deg */
+            arg_perigee_deg: number;
         };
         /** ModelCard */
         ModelCard: {
@@ -1462,6 +1771,67 @@ export interface components {
                 number
             ][];
         };
+        /**
+         * PropellantRequest
+         * @description Tsiolkovsky's rocket equation for a sequence of burns.
+         */
+        PropellantRequest: {
+            /**
+             * Delta Vs Ms
+             * @description Each burn's Δv, in order (m/s).
+             */
+            delta_vs_ms: number[];
+            /**
+             * Mass Kg
+             * @description Spacecraft mass (kg).
+             * @example 1000
+             */
+            mass_kg: number;
+            /**
+             * Mass Is
+             * @description `start`: the mass before the first burn. `final`: after the last one (dry mass and payload): the propellant to carry is found.
+             * @default start
+             * @enum {string}
+             */
+            mass_is?: "start" | "final";
+            /**
+             * Isp S
+             * @description Specific impulse (s): 220 for hydrazine, 320 biprop.
+             * @example 320
+             */
+            isp_s: number;
+        };
+        /** PropellantResponse */
+        PropellantResponse: {
+            result: components["schemas"]["PropellantResult"];
+            model: components["schemas"]["ModelInfo"];
+        };
+        /** PropellantResult */
+        PropellantResult: {
+            /** Burns */
+            burns: components["schemas"]["BurnPropellantOut"][];
+            /** Start Mass Kg */
+            start_mass_kg: number;
+            /** Final Mass Kg */
+            final_mass_kg: number;
+            /** Propellant Kg */
+            propellant_kg: number;
+            /**
+             * Propellant Fraction
+             * @description Propellant over the starting mass.
+             */
+            propellant_fraction: number;
+            /**
+             * Mass Ratio
+             * @description Starting mass over final mass.
+             */
+            mass_ratio: number;
+            /**
+             * Exhaust Velocity Ms
+             * @description Isp times standard gravity.
+             */
+            exhaust_velocity_ms: number;
+        };
         /** ReferenceOrbits */
         ReferenceOrbits: {
             /**
@@ -1488,6 +1858,18 @@ export interface components {
             /** Message */
             message: string;
             snapshot: components["schemas"]["SnapshotInfo"];
+        };
+        /** RegimeCount */
+        RegimeCount: {
+            /**
+             * Regime
+             * @enum {string}
+             */
+            regime: "LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown";
+            /** Count */
+            count: number;
+            /** Definition */
+            definition: string;
         };
         /** Satellite */
         Satellite: {
@@ -1576,6 +1958,18 @@ export interface components {
              * @description True for words that matched the query.
              */
             match: boolean;
+        };
+        /** Sgp4Rates */
+        Sgp4Rates: {
+            /** Raan Deg Per Day */
+            raan_deg_per_day: number;
+            /** Arg Perigee Deg Per Day */
+            arg_perigee_deg_per_day: number;
+            /**
+             * Deep Space
+             * @description Deep-space SGP4 (period of 225 min or more) also applies the Sun's and the Moon's gravity, whose rates are not included here.
+             */
+            deep_space: boolean;
         };
         /** SnapshotInfo */
         SnapshotInfo: {
@@ -1713,6 +2107,32 @@ export interface components {
             /** Height M */
             height_m: number;
         };
+        /** StatisticsResponse */
+        StatisticsResponse: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /**
+             * Total
+             * @description Objects that pass the filters, as the table counts them.
+             */
+            total: number;
+            /**
+             * Regimes
+             * @description Every regime, in order; they sum to total.
+             */
+            regimes: components["schemas"]["RegimeCount"][];
+            altitude_low: components["schemas"]["HistogramOut"];
+            altitude: components["schemas"]["HistogramOut"];
+            inclination: components["schemas"]["HistogramOut"];
+            /** Median Altitude Km */
+            median_altitude_km: number | null;
+            /**
+             * Stale
+             * @description Element sets older than 3 days now.
+             */
+            stale: number;
+            /** Model */
+            model: string;
+        };
         /**
          * StorageStatus
          * @description The local database (papers, datasets and the download log).
@@ -1742,6 +2162,34 @@ export interface components {
             notices?: components["schemas"]["Notice"][];
             /** @description Why this strategy cannot be computed. */
             error?: components["schemas"]["ErrorOut"] | null;
+        };
+        /** SunRelation */
+        SunRelation: {
+            /**
+             * Sun Deg Per Day
+             * @description The mean Sun's motion: 360° a tropical year.
+             */
+            sun_deg_per_day: number;
+            /**
+             * Sun Synchronous Inclination Deg
+             * @description The inclination at which this orbit's size and shape would be sun-synchronous; null when J2 is too weak at this size.
+             */
+            sun_synchronous_inclination_deg: number | null;
+            /**
+             * Sun Synchronous
+             * @description The node follows the Sun to within 0.02 °/day (by SGP4's rate).
+             */
+            sun_synchronous: boolean;
+            /**
+             * Mltan Hours
+             * @description Mean local time of the ascending node at the element set's epoch, hours.
+             */
+            mltan_hours: number;
+            /**
+             * Mltan Drift Min Per Day
+             * @description How the node's local time drifts, minutes a day (by SGP4's rate).
+             */
+            mltan_drift_min_per_day: number;
         };
         /** SweepBaseline */
         SweepBaseline: {
@@ -2130,6 +2578,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareResponse"];
+                };
+            };
+            /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    propellantBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropellantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropellantResponse"];
                 };
             };
             /** @description The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains. */
@@ -2834,6 +3313,52 @@ export interface operations {
             };
         };
     };
+    catalogStatistics: {
+        parameters: {
+            query?: {
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatisticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listSnapshots: {
         parameters: {
             query?: {
@@ -2972,6 +3497,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteEphemeris: {
+        parameters: {
+            query?: {
+                /** @description UTC (default: now). */
+                start?: string | null;
+                hours?: number;
+                /** @description Default: adapted to the orbit. */
+                step_s?: number | null;
+                /** @description Add half a period before and after (to draw the orbit). */
+                pad?: boolean;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EphemerisResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteDrift: {
+        parameters: {
+            query?: {
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriftResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteTransfer: {
+        parameters: {
+            query: {
+                /** @description The target's NORAD number. */
+                to: number;
+                /** @description UTC (default: now). */
+                depart?: string | null;
+                tof_min_s?: number | null;
+                tof_max_s?: number | null;
+                steps?: number;
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LambertResponse"];
                 };
             };
             /** @description Validation Error */

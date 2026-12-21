@@ -20,6 +20,7 @@ import {
 } from "./catalogApi";
 import { formatAge, formatNumber, formatWhen } from "./format";
 import styles from "./Catalog.module.css";
+import { Population } from "./Population";
 
 const PAGE = 50;
 /** Element sets older than this are flagged: SGP4 errors grow by kilometres a day. */
@@ -180,6 +181,7 @@ export function CatalogExplorer() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [filters, setFilters] = useState<CatalogFilters>(NO_FILTERS);
   const [sort, setSort] = useState<{ key: SortKey; order: "asc" | "desc" }>({ key: "name", order: "asc" });
+  const [show, setShow] = useState<"objects" | "population">("objects");
   const list = groups.data?.groups ?? [];
   const groupName = chosen ?? defaultGroup(list);
   const group = list.find((g) => g.name === groupName);
@@ -237,14 +239,27 @@ export function CatalogExplorer() {
         <>
           <Provenance snapshot={group.snapshot} />
           <Filters filters={filters} counts={data?.regimes ?? {}} onChange={setFilters} />
-          {satellites.isError && <p role="alert">{satellites.error.message}</p>}
-          {data && (
-            <>
+          <div className={styles.viewBar}>
+            <span className={styles.views} role="group" aria-label="Show">
+              <button type="button" aria-pressed={show === "objects"} onClick={() => setShow("objects")}>
+                Objects
+              </button>
+              <button type="button" aria-pressed={show === "population"} onClick={() => setShow("population")}>
+                Population
+              </button>
+            </span>
+            {show === "objects" && data && (
               <p className={styles.meta} aria-live="polite" data-testid="catalog-count">
                 {data.total === 0
                   ? "No objects match these filters."
                   : `${formatNumber(offset + 1)}–${formatNumber(offset + data.satellites.length)} of ${formatNumber(data.total)} objects`}
               </p>
+            )}
+          </div>
+          {show === "population" && <Population view={view} enabled />}
+          {show === "objects" && satellites.isError && <p role="alert">{satellites.error.message}</p>}
+          {show === "objects" && data && (
+            <>
               <div className={styles.tableWrap}>
                 <table className={styles.table} data-testid="catalog-table">
                   <thead>

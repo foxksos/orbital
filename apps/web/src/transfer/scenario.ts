@@ -20,7 +20,22 @@ export interface Scenario {
   /** Bi-elliptic intermediate apoapsis, km from Earth's center (a radius). */
   rbKm: number;
   selected: StrategyKey;
+  /** The spacecraft, for the rocket equation: its mass, when, and its engine's Isp. */
+  massKg: number;
+  massIs: MassIs;
+  ispS: number;
 }
+
+/** ``final``: the mass after the last burn (delivered); ``start``: before the first. */
+export type MassIs = "start" | "final";
+
+/** Typical specific impulses (s), for the engine picker. */
+export const ENGINES: { label: string; ispS: number }[] = [
+  { label: "Cold gas", ispS: 70 },
+  { label: "Hydrazine", ispS: 220 },
+  { label: "Bipropellant", ispS: 320 },
+  { label: "Ion (electric)", ispS: 3_000 },
+];
 
 export const STRATEGIES: { key: StrategyKey; label: string; short: string }[] = [
   { key: "hohmann", label: "Hohmann", short: "Hohmann" },
@@ -47,6 +62,9 @@ export const DEFAULT_SCENARIO: Scenario = {
   raanDeg: 0,
   rbKm: 100_000,
   selected: "plane-combined",
+  massKg: 1_000,
+  massIs: "final",
+  ispS: 320,
 };
 
 export const SCENARIO_PRESETS: { label: string; scenario: Scenario }[] = [
@@ -75,13 +93,15 @@ export const SCENARIO_PRESETS: { label: string; scenario: Scenario }[] = [
   },
 ];
 
-const PARAMS: [keyof Omit<Scenario, "selected">, string][] = [
+const PARAMS: [keyof Omit<Scenario, "selected" | "massIs">, string][] = [
   ["fromAltitudeKm", "from"],
   ["fromInclinationDeg", "fromInc"],
   ["toAltitudeKm", "to"],
   ["toInclinationDeg", "toInc"],
   ["raanDeg", "raan"],
   ["rbKm", "rb"],
+  ["massKg", "m"],
+  ["ispS", "isp"],
 ];
 
 /** The scenario in a query string; missing or malformed values take the defaults. */
@@ -95,6 +115,8 @@ export function parseScenario(search: string): Scenario {
   }
   const selected = params.get("sel");
   if (STRATEGIES.some((s) => s.key === selected)) scenario.selected = selected as StrategyKey;
+  const massIs = params.get("mis");
+  if (massIs === "start" || massIs === "final") scenario.massIs = massIs;
   return scenario;
 }
 
@@ -102,7 +124,15 @@ export function scenarioToSearch(scenario: Scenario): string {
   const params = new URLSearchParams();
   for (const [field, name] of PARAMS) params.set(name, String(scenario[field]));
   params.set("sel", scenario.selected);
+  params.set("mis", scenario.massIs);
   return `?${params.toString()}`;
+}
+
+export type PropellantRequest = components["schemas"]["PropellantRequest"];
+
+/** The rocket equation for these burns and the scenario's spacecraft. */
+export function propellantRequest(scenario: Scenario, deltaVsMs: number[]): PropellantRequest {
+  return { delta_vs_ms: deltaVsMs, mass_kg: scenario.massKg, mass_is: scenario.massIs, isp_s: scenario.ispS };
 }
 
 export function radiusM(altitudeKm: number): number {

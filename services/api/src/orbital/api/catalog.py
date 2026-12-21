@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import PlainTextResponse
@@ -21,6 +21,7 @@ from orbital.api.sources import Database
 from orbital.catalog.gp import REGIMES, GpRecord
 from orbital.catalog.groups import GROUPS
 from orbital.catalog.refresh import CHECK_EVERY_S, next_download_at, refresh_group
+from orbital.catalog.statistics import STALE_DAYS, Histogram, population
 from orbital.catalog.store import Catalog, CatalogError, Filters, Snapshot, SortKey, to_csv
 from orbital.ingest import IngestError
 
@@ -113,6 +114,37 @@ class SatellitesResponse(BaseModel):
 
 class SnapshotsResponse(BaseModel):
     snapshots: list[SnapshotInfo]
+
+
+class HistogramOut(BaseModel):
+    quantity: str
+    unit: str
+    scale: Literal["linear", "log"]
+    edges: list[float] = Field(
+        description="Bin edges: bins are [edge, next edge), the last one closed."
+    )
+    counts: list[int]
+    below: int = Field(description="Objects under the first edge.")
+    above: int = Field(description="Objects over the last edge.")
+    unknown: int = Field(description="Objects without this value.")
+
+
+class RegimeCount(BaseModel):
+    regime: RegimeName
+    count: int
+    definition: str
+
+
+class StatisticsResponse(BaseModel):
+    snapshot: SnapshotInfo
+    total: int = Field(description="Objects that pass the filters, as the table counts them.")
+    regimes: list[RegimeCount] = Field(description="Every regime, in order; they sum to total.")
+    altitude_low: HistogramOut
+    altitude: HistogramOut
+    inclination: HistogramOut
+    median_altitude_km: float | None
+    stale: int = Field(description=f"Element sets older than {STALE_DAYS:g} days now.")
+    model: str
 
 
 # ---------------------------------------------------------------- helpers
@@ -371,6 +403,64 @@ def export_satellites(request: Request, conn: Database, query: CatalogQuery) -> 
         to_csv(snapshot, rows, now),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+REGIME_DEFINITIONS: dict[str, str] = {
+    "LEO": "Apogee below 2,000 km.",
+    "MEO": "Perigee at or above 2,000 km, apogee below 35,786 km.",
+    "GEO": "Geosynchronous: 0.99 to 1.01 revolutions a day, eccentricity under 0.01.",
+    "HEO": "Highly elliptical: eccentricity 0.25 or more.",
+    "Other": "The rest: beyond GEO, or moderately eccentric across regimes.",
+    "Unknown": "No mean perigee and apogee (SGP4 could not use the element set).",
+}
+ALTITUDE_NOTE = (
+    "Mean altitude, (perigee + apogee) / 2: the semi-major axis less the WGS-72 equatorial "
+    "radius, from SGP4's mean elements. For an eccentric orbit it is not where the object "
+    "spends its time."
+)
+
+
+def _histogram(
+    h: Histogram, quantity: str, unit: str, scale: Literal["linear", "log"]
+) -> HistogramOut:
+    return HistogramOut(
+        quantity=quantity,
+        unit=unit,
+        scale=scale,
+        edges=list(h.edges),
+        counts=list(h.counts),
+        below=h.below,
+        above=h.above,
+        unknown=h.unknown,
+    )
+
+
+@router.get(
+    "/statistics",
+    operation_id="catalogStatistics",
+    summary="Population statistics of the filtered element sets: regimes, altitude, inclination",
+    response_model=StatisticsResponse,
+)
+def catalog_statistics(request: Request, conn: Database, query: CatalogQuery) -> StatisticsResponse:
+    catalog = _catalog(request, conn)
+    snapshot = _snapshot_for(catalog, query.group, query.snapshot)
+    p = population(catalog, snapshot.id, query.filters, now=time.time())
+    return StatisticsResponse(
+        snapshot=_info(snapshot),
+        total=p.total,
+        regimes=[
+            RegimeCount(
+                regime=cast(RegimeName, name), count=count, definition=REGIME_DEFINITIONS[name]
+            )
+            for name, count in p.regimes.items()
+        ],
+        altitude_low=_histogram(p.altitude_low, "mean altitude", "km", "linear"),
+        altitude=_histogram(p.altitude, "mean altitude", "km", "log"),
+        inclination=_histogram(p.inclination, "inclination", "deg", "linear"),
+        median_altitude_km=p.median_altitude_km,
+        stale=p.stale,
+        model=f"{ALTITUDE_NOTE} {MODEL_NOTE}",
     )
 
 

@@ -153,3 +153,63 @@
 .table td[data-stale] {
   color: var(--color-status-warning);
 }
+
+/* Objects (the table) or Population (the statistics) of the same view. */
+.viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.views,
+.scope {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.views button,
+.scope button {
+  padding: var(--space-1) var(--space-3);
+  border: none;
+  background: var(--color-panel);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.scope button {
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.views button + button,
+.scope button + button {
+  border-left: 1px solid var(--color-border-strong);
+}
+
+.views button[aria-pressed="true"],
+.scope button[aria-pressed="true"] {
+  background: var(--color-raised);
+  color: var(--color-text-primary);
+}
+
+.population {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(360px, 2fr);
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,7 +8,9 @@ import { useSimulation } from "@/sim/context";
 import type { Preset } from "@/sim/presets";
 import { formatKm, formatPeriod, formatSpeed } from "@/sim/format";
 import { liveStates } from "@/sim/live";
+import { noradOf, realId, useRealSatelliteData } from "@/sim/real";
 import { useView } from "@/sim/view";
+import { RealReadouts, RealSatellites } from "./RealSatellites";
 import styles from "./ScenarioPanel.module.css";
 
 const LIVE_REFRESH_MS = 200;
@@ -39,6 +41,9 @@ export function ScenarioPanel() {
   const { active, selectedSatelliteId, togglePreset, select } = useView();
 
   const selected = findSatellite(presets, selectedSatelliteId);
+  const reals = useRealSatelliteData();
+  const selectedNorad = noradOf(selectedSatelliteId);
+  const selectedReal = reals.find((r) => r.norad === selectedNorad) ?? null;
 
   const live = useLiveState(selected?.def.id ?? null);
   const properties = useOrbitProperties(selected?.orbit.elements ?? null);
@@ -47,7 +52,7 @@ export function ScenarioPanel() {
   return (
     <aside className={styles.panel} aria-label="Scenario">
       <section>
-        <h2 className={styles.heading}>Orbits</h2>
+        <h2 className={styles.heading}>Illustrative orbits</h2>
         <ul className={styles.presets}>
           {presets.map((preset) => (
             <li key={preset.id}>
@@ -68,6 +73,8 @@ export function ScenarioPanel() {
         </ul>
       </section>
 
+      <RealSatellites />
+
       <section>
         <h2 className={styles.heading}>Selected satellite</h2>
         <select
@@ -86,7 +93,18 @@ export function ScenarioPanel() {
               ))}
             </optgroup>
           ))}
+          {reals.length > 0 && (
+            <optgroup label="Real satellites (SGP4)">
+              {reals.map(({ norad, data }) => (
+                <option key={norad} value={realId(norad)}>
+                  {data?.elementSet.object_name ?? `NORAD ${norad}`}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
+
+        {selectedReal && <RealReadouts entry={selectedReal} />}
 
         {selected && (
           <dl className={styles.readouts} data-testid="selected-readouts">
@@ -125,9 +143,17 @@ export function ScenarioPanel() {
       </section>
 
       <footer className={styles.model}>
-        <strong>Model:</strong> two-body Kepler motion around a spherical Earth rotating at
-        sidereal rate (GMST). Live altitude and speed come from the animation; period and apsides
-        from the API. Orbits are illustrative, not live satellite positions.
+        <p>
+          <strong>Illustrative orbits:</strong> two-body Kepler motion around a spherical Earth
+          rotating at sidereal rate (GMST). Live altitude and speed come from the animation; period
+          and apsides from the API. Not live satellite positions.
+        </p>
+        <p>
+          <strong>Real satellites:</strong> SGP4 from the catalog&apos;s element sets (about 1 km at
+          their epoch, a few km more each day), computed by the API and interpolated in the browser
+          to within metres. Drawn in SGP4&apos;s TEME frame, in which the Earth turns by GMST; heights
+          are above the WGS-84 ellipsoid.
+        </p>
       </footer>
     </aside>
   );

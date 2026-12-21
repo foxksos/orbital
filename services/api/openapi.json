@@ -298,6 +298,40 @@
         }
       }
     },
+    "/v1/maneuvers/propellant": {
+      "post": {
+        "tags": [
+          "maneuvers"
+        ],
+        "summary": "Propellant for a sequence of burns, by the rocket equation",
+        "operationId": "propellantBudget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropellantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropellantResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed, or outside what the model can answer. Each item's `type` is a stable code (for example `outside_earth_soi`), `loc` names the field and `msg` explains."
+          }
+        }
+      }
+    },
     "/v1/sources": {
       "get": {
         "tags": [
@@ -1789,6 +1823,248 @@
         }
       }
     },
+    "/v1/data/statistics": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Population statistics of the filtered element sets: regimes, altitude, inclination",
+        "operationId": "catalogStatistics",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatisticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/data/snapshots": {
       "get": {
         "tags": [
@@ -2173,6 +2449,323 @@
           }
         }
       }
+    },
+    "/v1/analysis/satellites/{norad_id}/ephemeris": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "SGP4 states on a regular grid, for animation in the 3D view",
+        "operationId": "satelliteEphemeris",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Start"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 240.0,
+              "exclusiveMinimum": 0,
+              "default": 72.0,
+              "title": "Hours"
+            }
+          },
+          {
+            "name": "step_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 900,
+                  "minimum": 10
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: adapted to the orbit.",
+              "title": "Step S"
+            },
+            "description": "Default: adapted to the orbit."
+          },
+          {
+            "name": "pad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Add half a period before and after (to draw the orbit).",
+              "default": true,
+              "title": "Pad"
+            },
+            "description": "Add half a period before and after (to draw the orbit)."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EphemerisResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/drift": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "How the orbit's plane and perigee turn under J2, and where its node is from the Sun",
+        "operationId": "satelliteDrift",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriftResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/transfer": {
+      "get": {
+        "tags": [
+          "analysis"
+        ],
+        "summary": "Δv to reach another satellite, by Lambert's problem, over a range of flight times",
+        "operationId": "satelliteTransfer",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "The target's NORAD number.",
+              "title": "To"
+            },
+            "description": "The target's NORAD number."
+          },
+          {
+            "name": "depart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Depart"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "tof_min_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 864000.0,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tof Min S"
+            }
+          },
+          {
+            "name": "tof_max_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 864000.0,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tof Max S"
+            }
+          },
+          {
+            "name": "steps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 240,
+              "minimum": 2,
+              "default": 96,
+              "title": "Steps"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LambertResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2539,6 +3132,34 @@
         ],
         "title": "BurnOut"
       },
+      "BurnPropellantOut": {
+        "properties": {
+          "delta_v_ms": {
+            "type": "number",
+            "title": "Delta V Ms"
+          },
+          "mass_before_kg": {
+            "type": "number",
+            "title": "Mass Before Kg"
+          },
+          "propellant_kg": {
+            "type": "number",
+            "title": "Propellant Kg"
+          },
+          "mass_after_kg": {
+            "type": "number",
+            "title": "Mass After Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "delta_v_ms",
+          "mass_before_kg",
+          "propellant_kg",
+          "mass_after_kg"
+        ],
+        "title": "BurnPropellantOut"
+      },
       "CentralBody": {
         "properties": {
           "name": {
@@ -2787,6 +3408,54 @@
         "title": "DependencyVersion",
         "description": "An installed dependency and its version."
       },
+      "DriftResponse": {
+        "properties": {
+          "element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "mean_elements": {
+            "$ref": "#/components/schemas/MeanElements"
+          },
+          "j2": {
+            "$ref": "#/components/schemas/J2Rates",
+            "description": "First-order J2 secular rates (closed form, SI constants)."
+          },
+          "sgp4": {
+            "$ref": "#/components/schemas/Sgp4Rates",
+            "description": "SGP4's own secular rates (J2, J2 squared and J4)."
+          },
+          "sun": {
+            "$ref": "#/components/schemas/SunRelation"
+          },
+          "critical_inclination_deg": {
+            "type": "number",
+            "title": "Critical Inclination Deg",
+            "description": "Where the perigee stands still: 63.43° (prograde) or 116.57° (retrograde)."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_set",
+          "mean_elements",
+          "j2",
+          "sgp4",
+          "sun",
+          "critical_inclination_deg",
+          "notes",
+          "model"
+        ],
+        "title": "DriftResponse"
+      },
       "ElementSet": {
         "properties": {
           "norad_id": {
@@ -2879,6 +3548,80 @@
           "snapshot"
         ],
         "title": "ElementSet"
+      },
+      "EphemerisResponse": {
+        "properties": {
+          "element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "frame": {
+            "type": "string",
+            "title": "Frame",
+            "description": "TEME: SGP4's frame. Rotate by GMST (IAU 1982) to the Earth."
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start",
+            "description": "The time of t_s = 0 (UTC)."
+          },
+          "step_s": {
+            "type": "number",
+            "title": "Step S"
+          },
+          "t_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "T S",
+            "description": "Seconds from start; times SGP4 cannot reach left out."
+          },
+          "r_km": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "R Km",
+            "description": "SGP4 positions, to the metre."
+          },
+          "v_km_s": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "V Km S",
+            "description": "The time derivative of the positions (central difference of SGP4, +-0.5 s): what Hermite interpolation needs. SGP4's own velocity output differs from it by a few cm/s in low orbit and up to about 15 m/s for deep-space orbits."
+          },
+          "interpolation_error_m": {
+            "type": "number",
+            "title": "Interpolation Error M",
+            "description": "Largest distance between cubic Hermite interpolation of these states and SGP4 itself, at three points in every interval."
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "element_set",
+          "frame",
+          "start",
+          "step_s",
+          "t_s",
+          "r_km",
+          "v_km_s",
+          "interpolation_error_m",
+          "model"
+        ],
+        "title": "EphemerisResponse",
+        "description": "TEME states on a regular grid, for interpolation (cubic Hermite with the velocities)."
       },
       "ErrorOut": {
         "properties": {
@@ -3250,6 +3993,68 @@
         "title": "HealthResponse",
         "description": "Health of the ORBITAL API."
       },
+      "HistogramOut": {
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "log"
+            ],
+            "title": "Scale"
+          },
+          "edges": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Edges",
+            "description": "Bin edges: bins are [edge, next edge), the last one closed."
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Counts"
+          },
+          "below": {
+            "type": "integer",
+            "title": "Below",
+            "description": "Objects under the first edge."
+          },
+          "above": {
+            "type": "integer",
+            "title": "Above",
+            "description": "Objects over the last edge."
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown",
+            "description": "Objects without this value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity",
+          "unit",
+          "scale",
+          "edges",
+          "counts",
+          "below",
+          "above",
+          "unknown"
+        ],
+        "title": "HistogramOut"
+      },
       "HohmannRequest": {
         "properties": {
           "initial": {
@@ -3333,6 +4138,195 @@
         ],
         "title": "ImportResponse"
       },
+      "J2Rates": {
+        "properties": {
+          "raan_deg_per_day": {
+            "type": "number",
+            "title": "Raan Deg Per Day",
+            "description": "Nodal regression: negative turns westward."
+          },
+          "arg_perigee_deg_per_day": {
+            "type": "number",
+            "title": "Arg Perigee Deg Per Day"
+          },
+          "mean_motion_deg_per_day": {
+            "type": "number",
+            "title": "Mean Motion Deg Per Day",
+            "description": "The mean anomaly's rate, with J2."
+          },
+          "kepler_mean_motion_deg_per_day": {
+            "type": "number",
+            "title": "Kepler Mean Motion Deg Per Day",
+            "description": "sqrt(mu / a^3), without J2."
+          },
+          "nodal_cycle_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodal Cycle Days",
+            "description": "Days for the node to turn 360°."
+          },
+          "apsidal_cycle_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apsidal Cycle Days",
+            "description": "Days for the perigee to turn 360°."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raan_deg_per_day",
+          "arg_perigee_deg_per_day",
+          "mean_motion_deg_per_day",
+          "kepler_mean_motion_deg_per_day",
+          "nodal_cycle_days",
+          "apsidal_cycle_days"
+        ],
+        "title": "J2Rates"
+      },
+      "LambertPoint": {
+        "properties": {
+          "tof_s": {
+            "type": "number",
+            "title": "Tof S",
+            "description": "Time of flight."
+          },
+          "arrival": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Arrival"
+          },
+          "delta_v_ms": {
+            "type": "number",
+            "title": "Delta V Ms",
+            "description": "Both burns: leaving, then matching the target."
+          },
+          "delta_v1_ms": {
+            "type": "number",
+            "title": "Delta V1 Ms"
+          },
+          "delta_v2_ms": {
+            "type": "number",
+            "title": "Delta V2 Ms"
+          },
+          "revolutions": {
+            "type": "integer",
+            "title": "Revolutions",
+            "description": "Whole turns about the Earth before arrival."
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "description": "direct, or for whole turns the low or high path."
+          },
+          "transfer_angle_deg": {
+            "type": "number",
+            "title": "Transfer Angle Deg"
+          },
+          "min_altitude_km": {
+            "type": "number",
+            "title": "Min Altitude Km",
+            "description": "The arc's lowest point above the equator radius."
+          },
+          "safe": {
+            "type": "boolean",
+            "title": "Safe",
+            "description": "The arc stays above 100 km."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tof_s",
+          "arrival",
+          "delta_v_ms",
+          "delta_v1_ms",
+          "delta_v2_ms",
+          "revolutions",
+          "branch",
+          "transfer_angle_deg",
+          "min_altitude_km",
+          "safe"
+        ],
+        "title": "LambertPoint"
+      },
+      "LambertResponse": {
+        "properties": {
+          "from_element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "to_element_set": {
+            "$ref": "#/components/schemas/ElementSet"
+          },
+          "depart": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Depart"
+          },
+          "prograde": {
+            "type": "boolean",
+            "title": "Prograde",
+            "description": "The arcs go the way the departing satellite moves."
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/LambertPoint"
+            },
+            "type": "array",
+            "title": "Points",
+            "description": "One per time of flight that has an arc."
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "description": "Times of flight without an arc (collinear positions)."
+          },
+          "best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LambertPoint"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The least Δv among the safe arcs."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "model": {
+            "$ref": "#/components/schemas/AnalysisModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_element_set",
+          "to_element_set",
+          "depart",
+          "prograde",
+          "points",
+          "failed",
+          "best",
+          "notes",
+          "model"
+        ],
+        "title": "LambertResponse"
+      },
       "LibraryStats": {
         "properties": {
           "total": {
@@ -3385,6 +4379,40 @@
           "tags"
         ],
         "title": "LibraryStats"
+      },
+      "MeanElements": {
+        "properties": {
+          "semi_major_axis_km": {
+            "type": "number",
+            "title": "Semi Major Axis Km"
+          },
+          "eccentricity": {
+            "type": "number",
+            "title": "Eccentricity"
+          },
+          "inclination_deg": {
+            "type": "number",
+            "title": "Inclination Deg"
+          },
+          "raan_deg": {
+            "type": "number",
+            "title": "Raan Deg"
+          },
+          "arg_perigee_deg": {
+            "type": "number",
+            "title": "Arg Perigee Deg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semi_major_axis_km",
+          "eccentricity",
+          "inclination_deg",
+          "raan_deg",
+          "arg_perigee_deg"
+        ],
+        "title": "MeanElements",
+        "description": "SGP4's Brouwer mean elements at the element set's epoch (TEME)."
       },
       "ModelCard": {
         "properties": {
@@ -4665,6 +5693,124 @@
         "title": "PolylineOut",
         "description": "ECI positions for drawing, rounded to the millimeter."
       },
+      "PropellantRequest": {
+        "properties": {
+          "delta_vs_ms": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Delta Vs Ms",
+            "description": "Each burn's Δv, in order (m/s)."
+          },
+          "mass_kg": {
+            "type": "number",
+            "maximum": 10000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Mass Kg",
+            "description": "Spacecraft mass (kg).",
+            "examples": [
+              1000.0
+            ]
+          },
+          "mass_is": {
+            "type": "string",
+            "enum": [
+              "start",
+              "final"
+            ],
+            "title": "Mass Is",
+            "description": "`start`: the mass before the first burn. `final`: after the last one (dry mass and payload): the propellant to carry is found.",
+            "default": "start"
+          },
+          "isp_s": {
+            "type": "number",
+            "maximum": 20000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Isp S",
+            "description": "Specific impulse (s): 220 for hydrazine, 320 biprop.",
+            "examples": [
+              320.0
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "delta_vs_ms",
+          "mass_kg",
+          "isp_s"
+        ],
+        "title": "PropellantRequest",
+        "description": "Tsiolkovsky's rocket equation for a sequence of burns."
+      },
+      "PropellantResponse": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/PropellantResult"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "model"
+        ],
+        "title": "PropellantResponse"
+      },
+      "PropellantResult": {
+        "properties": {
+          "burns": {
+            "items": {
+              "$ref": "#/components/schemas/BurnPropellantOut"
+            },
+            "type": "array",
+            "title": "Burns"
+          },
+          "start_mass_kg": {
+            "type": "number",
+            "title": "Start Mass Kg"
+          },
+          "final_mass_kg": {
+            "type": "number",
+            "title": "Final Mass Kg"
+          },
+          "propellant_kg": {
+            "type": "number",
+            "title": "Propellant Kg"
+          },
+          "propellant_fraction": {
+            "type": "number",
+            "title": "Propellant Fraction",
+            "description": "Propellant over the starting mass."
+          },
+          "mass_ratio": {
+            "type": "number",
+            "title": "Mass Ratio",
+            "description": "Starting mass over final mass."
+          },
+          "exhaust_velocity_ms": {
+            "type": "number",
+            "title": "Exhaust Velocity Ms",
+            "description": "Isp times standard gravity."
+          }
+        },
+        "type": "object",
+        "required": [
+          "burns",
+          "start_mass_kg",
+          "final_mass_kg",
+          "propellant_kg",
+          "propellant_fraction",
+          "mass_ratio",
+          "exhaust_velocity_ms"
+        ],
+        "title": "PropellantResult"
+      },
       "ReferenceOrbits": {
         "properties": {
           "frame": {
@@ -4715,6 +5861,37 @@
           "snapshot"
         ],
         "title": "RefreshResponse"
+      },
+      "RegimeCount": {
+        "properties": {
+          "regime": {
+            "type": "string",
+            "enum": [
+              "LEO",
+              "MEO",
+              "GEO",
+              "HEO",
+              "Other",
+              "Unknown"
+            ],
+            "title": "Regime"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "regime",
+          "count",
+          "definition"
+        ],
+        "title": "RegimeCount"
       },
       "Satellite": {
         "properties": {
@@ -4959,6 +6136,30 @@
           "match"
         ],
         "title": "Segment"
+      },
+      "Sgp4Rates": {
+        "properties": {
+          "raan_deg_per_day": {
+            "type": "number",
+            "title": "Raan Deg Per Day"
+          },
+          "arg_perigee_deg_per_day": {
+            "type": "number",
+            "title": "Arg Perigee Deg Per Day"
+          },
+          "deep_space": {
+            "type": "boolean",
+            "title": "Deep Space",
+            "description": "Deep-space SGP4 (period of 225 min or more) also applies the Sun's and the Moon's gravity, whose rates are not included here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "raan_deg_per_day",
+          "arg_perigee_deg_per_day",
+          "deep_space"
+        ],
+        "title": "Sgp4Rates"
       },
       "SnapshotInfo": {
         "properties": {
@@ -5302,6 +6503,68 @@
         ],
         "title": "Station"
       },
+      "StatisticsResponse": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotInfo"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Objects that pass the filters, as the table counts them."
+          },
+          "regimes": {
+            "items": {
+              "$ref": "#/components/schemas/RegimeCount"
+            },
+            "type": "array",
+            "title": "Regimes",
+            "description": "Every regime, in order; they sum to total."
+          },
+          "altitude_low": {
+            "$ref": "#/components/schemas/HistogramOut"
+          },
+          "altitude": {
+            "$ref": "#/components/schemas/HistogramOut"
+          },
+          "inclination": {
+            "$ref": "#/components/schemas/HistogramOut"
+          },
+          "median_altitude_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Altitude Km"
+          },
+          "stale": {
+            "type": "integer",
+            "title": "Stale",
+            "description": "Element sets older than 3 days now."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot",
+          "total",
+          "regimes",
+          "altitude_low",
+          "altitude",
+          "inclination",
+          "median_altitude_km",
+          "stale",
+          "model"
+        ],
+        "title": "StatisticsResponse"
+      },
       "StorageStatus": {
         "properties": {
           "ok": {
@@ -5393,6 +6656,51 @@
           "kind"
         ],
         "title": "StrategyOutcome"
+      },
+      "SunRelation": {
+        "properties": {
+          "sun_deg_per_day": {
+            "type": "number",
+            "title": "Sun Deg Per Day",
+            "description": "The mean Sun's motion: 360° a tropical year."
+          },
+          "sun_synchronous_inclination_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sun Synchronous Inclination Deg",
+            "description": "The inclination at which this orbit's size and shape would be sun-synchronous; null when J2 is too weak at this size."
+          },
+          "sun_synchronous": {
+            "type": "boolean",
+            "title": "Sun Synchronous",
+            "description": "The node follows the Sun to within 0.02 °/day (by SGP4's rate)."
+          },
+          "mltan_hours": {
+            "type": "number",
+            "title": "Mltan Hours",
+            "description": "Mean local time of the ascending node at the element set's epoch, hours."
+          },
+          "mltan_drift_min_per_day": {
+            "type": "number",
+            "title": "Mltan Drift Min Per Day",
+            "description": "How the node's local time drifts, minutes a day (by SGP4's rate)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sun_deg_per_day",
+          "sun_synchronous_inclination_deg",
+          "sun_synchronous",
+          "mltan_hours",
+          "mltan_drift_min_per_day"
+        ],
+        "title": "SunRelation"
       },
       "SweepBaseline": {
         "properties": {

@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatAzimuth, formatLatLon, formatSeconds, splitAtAntimeridian } from "./api";
+import { formatClock, formatDegPerDay, formatSigned } from "./Drift";
+import { utcFromLocalField } from "./Transfer";
+import { runsBySafety } from "./TransferChart";
 import SatelliteView from "./SatelliteView";
 
 const SNAPSHOT = {
@@ -86,6 +89,56 @@ function stubApi() {
           model: MODEL,
         });
       }
+      if (url.pathname.endsWith("/drift")) {
+        return Response.json({
+          element_set: ELEMENT_SET,
+          mean_elements: { semi_major_axis_km: 6795.6, eccentricity: 0.0007, inclination_deg: 51.63, raan_deg: 103.49, arg_perigee_deg: 144.94 },
+          j2: {
+            raan_deg_per_day: -4.954,
+            arg_perigee_deg_per_day: 3.697,
+            mean_motion_deg_per_day: 5578.1,
+            kepler_mean_motion_deg_per_day: 5575.0,
+            nodal_cycle_days: 72.67,
+            apsidal_cycle_days: 97.38,
+          },
+          sgp4: { raan_deg_per_day: -4.9566, arg_perigee_deg_per_day: 3.69, deep_space: false },
+          sun: {
+            sun_deg_per_day: 0.98565,
+            sun_synchronous_inclination_deg: 97.09,
+            sun_synchronous: false,
+            mltan_hours: 0.88,
+            mltan_drift_min_per_day: -23.77,
+          },
+          critical_inclination_deg: 63.43,
+          notes: ["Rates of mean elements."],
+          model: MODEL,
+        });
+      }
+      if (url.pathname.endsWith("/transfer")) {
+        const point = (tof: number, dv: number, safe = true) => ({
+          tof_s: tof,
+          arrival: new Date(Date.parse("2026-12-20T12:00:00Z") + tof * 1000).toISOString(),
+          delta_v_ms: dv,
+          delta_v1_ms: dv * 0.4,
+          delta_v2_ms: dv * 0.6,
+          revolutions: tof > 6000 ? 1 : 0,
+          branch: tof > 6000 ? "low" : "direct",
+          transfer_angle_deg: 120,
+          min_altitude_km: safe ? 380 : 40,
+          safe,
+        });
+        return Response.json({
+          from_element_set: ELEMENT_SET,
+          to_element_set: { ...ELEMENT_SET, norad_id: 48274, object_name: "CSS (TIANHE)" },
+          depart: "2026-12-20T12:00:00Z",
+          prograde: true,
+          points: [point(1800, 20000, false), point(3600, 13000), point(7800, 12491), point(9000, 14000)],
+          failed: 0,
+          best: point(7800, 12491),
+          notes: ["Two-body arcs between SGP4 positions."],
+          model: MODEL,
+        });
+      }
       if (url.pathname.endsWith("/passes")) {
         return Response.json({
           element_set: ELEMENT_SET,
@@ -152,11 +205,43 @@ describe("analysis helpers", () => {
   });
 });
 
+describe("drift formats", () => {
+  it("writes rates and local times", () => {
+    expect(formatDegPerDay(-4.95664)).toBe("−4.957 °/day");
+    expect(formatDegPerDay(0.018804)).toBe("0.0188 °/day");
+    expect(formatSigned(-0.004, 1)).toBe("0.0");
+    expect(formatSigned(-23.77, 1)).toBe("−23.8");
+    expect(formatClock(22.5)).toBe("22:30");
+    expect(formatClock(34.5)).toBe("10:30");
+    expect(formatClock(23.9999)).toBe("00:00");
+    expect(formatClock(-0.5)).toBe("23:30");
+  });
+});
+
+describe("transfer helpers", () => {
+  it("reads a datetime-local field as UTC", () => {
+    expect(utcFromLocalField("2026-12-20T12:00")).toBe("2026-12-20T12:00:00.000Z");
+    expect(utcFromLocalField("")).toBeNull();
+    expect(utcFromLocalField("soon")).toBeNull();
+  });
+
+  it("splits the sweep where arcs stop or start being flyable, sharing the boundary point", () => {
+    const p = (tof: number, safe: boolean) => ({ tof_s: tof, safe }) as Parameters<typeof runsBySafety>[0][number];
+    const runs = runsBySafety([p(1, false), p(2, false), p(3, true), p(4, true), p(5, false)]);
+    expect(runs.map((r) => [r.safe, r.points.map((q) => q.tof_s)])).toEqual([
+      [false, [1, 2]],
+      [true, [2, 3, 4]],
+      [false, [4, 5]],
+    ]);
+  });
+});
+
 describe("SatelliteView", () => {
   it("shows where the satellite is, which element set says so, and its ground track", async () => {
     renderView();
     expect(await screen.findByRole("heading", { name: "ISS (ZARYA)" })).toBeInTheDocument();
     expect(screen.getByTestId("element-set")).toHaveTextContent("snapshot 1 of stations (download #4)");
+    expect(screen.getByRole("link", { name: "Show in the 3D view" })).toHaveAttribute("href", "/?sats=25544");
     const position = screen.getByTestId("position");
     expect(position).toHaveTextContent("39.57° N");
     expect(position).toHaveTextContent("41.15° W");
@@ -165,6 +250,47 @@ describe("SatelliteView", () => {
     const track = calls.find((c) => c.path.endsWith("/track"))!;
     expect(Number(track.params.get("minutes"))).toBeCloseTo(3 * 92.9, 5); // the last orbit and the next two
     expect(screen.getByTestId("model")).toHaveTextContent("astropy-iers-data");
+  });
+
+  it("shows how the orbit turns under J2, beside SGP4's own rates", async () => {
+    renderView();
+    const rates = await screen.findByTestId("drift-rates");
+    expect(within(rates).getByRole("row", { name: /Ascending node/ })).toHaveTextContent("−4.954 °/day−4.957 °/day72.7 days");
+    expect(within(rates).getByRole("row", { name: /Perigee/ })).toHaveTextContent("3.697 °/day3.690 °/day97.4 days");
+    const sun = screen.getByTestId("drift-sun");
+    expect(sun).toHaveTextContent("↑ 00:53 · ↓ 12:53");
+    expect(sun).toHaveTextContent("−23.8 min/day");
+    expect(sun).toHaveTextContent("i = 97.09°");
+    expect(screen.getByTestId("drift")).toHaveTextContent("through every hour in 61 days");
+  });
+
+  it("finds the cheapest transfer to another satellite over a range of flight times", async () => {
+    renderView();
+    const form = await screen.findByRole("form", { name: "Transfer" });
+    fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+    expect(await screen.findByText("The target is a NORAD catalog number.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("To NORAD"), { target: { value: "25544" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+    expect(await screen.findByText("Choose another satellite to transfer to.")).toBeInTheDocument();
+
+    fireEvent.change(within(form).getByLabelText("To NORAD"), { target: { value: "48274" } });
+    fireEvent.change(within(form).getByLabelText("Leave (UTC)"), { target: { value: "2026-12-20T12:00" } });
+    fireEvent.change(within(form).getByLabelText("Flight from min"), { target: { value: "30" } });
+    fireEvent.change(within(form).getByLabelText("to min"), { target: { value: "150" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+    const best = await screen.findByTestId("transfer-best");
+    expect(best).toHaveTextContent("To CSS (TIANHE): least Δv 12,491.0 m/s (4,996.4 m/s leaving, 7,494.6 m/s arriving)");
+    expect(best).toHaveTextContent("1 whole turn first (low path), lowest point 380 km");
+    const request = calls.find((c) => c.path.endsWith("/transfer"))!;
+    expect(request.params.get("to")).toBe("48274");
+    expect(request.params.get("depart")).toBe("2026-12-20T12:00:00.000Z");
+    expect(request.params.get("tof_min_s")).toBe("1800");
+    expect(request.params.get("tof_max_s")).toBe("9000");
+    // The chart's table carries every flight time, the unflyable one marked.
+    const chart = screen.getByTestId("transfer-chart");
+    fireEvent.click(within(chart).getByRole("button", { name: "Table" }));
+    expect(within(chart).getAllByRole("row")).toHaveLength(5);
+    expect(within(chart).getByRole("row", { name: /40 km \(atmosphere\)/ })).toBeInTheDocument();
   });
 
   it("finds passes over a station and keeps the station in this browser", async () => {

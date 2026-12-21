@@ -11,6 +11,8 @@ describe("fieldOf", () => {
     expect(fieldOf(["body", "initial", "radius_m"])).toBe("fromAltitudeKm");
     expect(fieldOf(["body", "target", "inclination_deg"])).toBe("toInclinationDeg");
     expect(fieldOf(["body", "raan_deg"])).toBe("raanDeg");
+    expect(fieldOf(["body", "mass_kg"])).toBe("massKg");
+    expect(fieldOf(["body", "isp_s"])).toBe("ispS");
   });
 
   it("maps a strategy's own error in a comparison to its input (the r_b field)", () => {

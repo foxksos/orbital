@@ -76,5 +76,6 @@ def test_service_matches_golden(case: GoldenCase) -> None:
 
 def test_every_golden_case_is_exercised() -> None:
     kinds = {c.kind for c in load_golden().cases}
-    # j2_raan_drift is checked against aerospace-mcp in the dependency gate (J2 arrives in M5).
-    assert kinds - SERVICE_KINDS == {"j2_raan_drift"}
+    # j2_raan_drift is checked against aerospace-mcp in the dependency gate; j2_secular
+    # against orbital.core.j2 in test_j2.py; rocket_equation in test_propellant.py.
+    assert kinds - SERVICE_KINDS == {"j2_raan_drift", "j2_secular", "rocket_equation"}

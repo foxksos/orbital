@@ -305,6 +305,153 @@
       "tolerance": {
         "rel": 0.01
       }
+    },
+    {
+      "id": "j2-secular-iss-like",
+      "kind": "j2_secular",
+      "description": "Nodal regression and perigee rotation of an ISS-like orbit under J2",
+      "inputs": {
+        "semi_major_axis_m": 6798137.0,
+        "eccentricity": 0.0005,
+        "inclination_deg": 51.64
+      },
+      "implemented_by": "orbital-core",
+      "source": "first-order J2 secular rates (Vallado ch. 9; Curtis \u00a74.7)",
+      "expected": {
+        "raan_rate_deg_per_day": -4.946643181176844,
+        "arg_perigee_rate_deg_per_day": 3.689354873863929
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
+    },
+    {
+      "id": "j2-secular-gps-like",
+      "kind": "j2_secular",
+      "description": "A GPS-like orbit (26,560 km, i = 55\u00b0): J2 is weak this high",
+      "inputs": {
+        "semi_major_axis_m": 26560000.0,
+        "eccentricity": 0.0,
+        "inclination_deg": 55.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "first-order J2 secular rates (Vallado ch. 9; Curtis \u00a74.7)",
+      "expected": {
+        "raan_rate_deg_per_day": -0.038784302748408855,
+        "arg_perigee_rate_deg_per_day": 0.021805221218425125
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
+    },
+    {
+      "id": "j2-secular-molniya-critical",
+      "kind": "j2_secular",
+      "description": "A Molniya orbit at the critical inclination: the perigee stands still",
+      "inputs": {
+        "semi_major_axis_m": 26600000.0,
+        "eccentricity": 0.74,
+        "inclination_deg": 63.43494882292201
+      },
+      "implemented_by": "orbital-core",
+      "source": "critical inclination, cos^2 i = 1/5 (Vallado ch. 9)",
+      "expected": {
+        "raan_rate_deg_per_day": -0.14697619889430225,
+        "arg_perigee_rate_deg_per_day": 7.297468669391386e-17
+      },
+      "tolerance": {
+        "abs": 1e-09
+      }
+    },
+    {
+      "id": "j2-secular-retrograde",
+      "kind": "j2_secular",
+      "description": "A retrograde orbit (700 km, i = 120\u00b0): the node advances",
+      "inputs": {
+        "semi_major_axis_m": 7078137.0,
+        "eccentricity": 0.001,
+        "inclination_deg": 120.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "first-order J2 secular rates (Vallado ch. 9; Curtis \u00a74.7)",
+      "expected": {
+        "raan_rate_deg_per_day": 3.4603293162129307,
+        "arg_perigee_rate_deg_per_day": 0.8650823290532291
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
+    },
+    {
+      "id": "rocket-equation-hohmann-leo-geo",
+      "kind": "rocket_equation",
+      "description": "Propellant for the Hohmann transfer from 300 km to GEO, 1,000 kg delivered, Isp 320 s",
+      "inputs": {
+        "delta_vs_ms": [
+          2425.729908946305,
+          1466.8244779445927
+        ],
+        "mass_kg": 1000.0,
+        "mass_is": "final",
+        "isp_s": 320.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "Tsiolkovsky's rocket equation, burn after burn (Curtis ch. 11)",
+      "expected": {
+        "start_mass_kg": 3457.018476855148,
+        "burn1_propellant_kg": 1861.146598161082,
+        "burn2_propellant_kg": 595.871878694066,
+        "final_mass_kg": 1000.0,
+        "propellant_kg": 2457.018476855148
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
+    },
+    {
+      "id": "rocket-equation-from-start-mass",
+      "kind": "rocket_equation",
+      "description": "Three burns from a 2,000-kg start with a 220-s monopropellant thruster",
+      "inputs": {
+        "delta_vs_ms": [
+          150.0,
+          0.0,
+          420.0
+        ],
+        "mass_kg": 2000.0,
+        "mass_is": "start",
+        "isp_s": 220.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "Tsiolkovsky's rocket equation, burn after burn (Curtis ch. 11)",
+      "expected": {
+        "start_mass_kg": 2000.0,
+        "burn1_propellant_kg": 134.32843802556363,
+        "burn2_propellant_kg": 0.0,
+        "burn3_propellant_kg": 330.03041382298966,
+        "final_mass_kg": 1535.6411481514467,
+        "propellant_kg": 464.3588518485533
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
+    },
+    {
+      "id": "j2-sun-synchronous-800km",
+      "kind": "j2_secular",
+      "description": "The sun-synchronous inclination of an 800-km circular orbit (about 98.6\u00b0)",
+      "inputs": {
+        "semi_major_axis_m": 7178137.0,
+        "eccentricity": 0.0
+      },
+      "implemented_by": "orbital-core",
+      "source": "d\u03a9/dt = 360\u00b0 per tropical year (Vallado ch. 9)",
+      "expected": {
+        "sun_synchronous_inclination_deg": 98.60311066082768
+      },
+      "tolerance": {
+        "rel": 1e-09
+      }
     }
   ]
 }

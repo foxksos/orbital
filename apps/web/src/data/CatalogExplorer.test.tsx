@@ -44,6 +44,45 @@ const ISS = {
   epoch_age_days: 1.2,
 };
 
+function bins(edges: number[], fill: (low: number) => number) {
+  return { edges, counts: edges.slice(0, -1).map(fill), below: 0, above: 0, unknown: 0 };
+}
+const range = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, k) => from + k * step);
+
+const STATISTICS = {
+  snapshot: SNAPSHOT,
+  total: 17,
+  regimes: ["LEO", "MEO", "GEO", "HEO", "Other", "Unknown"].map((regime) => ({
+    regime,
+    count: regime === "LEO" ? 16 : regime === "Unknown" ? 1 : 0,
+    definition: `${regime} by definition.`,
+  })),
+  altitude_low: {
+    quantity: "mean altitude",
+    unit: "km",
+    scale: "linear",
+    ...bins(range(100, 2000, 25), (low) => (low === 400 ? 16 : 0)),
+    unknown: 1,
+  },
+  altitude: {
+    quantity: "mean altitude",
+    unit: "km",
+    scale: "log",
+    ...bins(range(2, 6, 0.1).map((e) => Number((10 ** e).toFixed(6))), (low) => (low > 390 && low < 400 ? 16 : 0)),
+    unknown: 1,
+  },
+  inclination: {
+    quantity: "inclination",
+    unit: "deg",
+    scale: "linear",
+    ...bins(range(0, 180, 2), (low) => (low === 50 ? 17 : 0)),
+  },
+  median_altitude_km: 417.5,
+  stale: 2,
+  model: "Mean altitude, (perigee + apogee) / 2.",
+};
+
 let calls: Call[] = [];
 let snapshot: typeof SNAPSHOT | null = null;
 let nextDownloadAt: string | null = null;
@@ -65,6 +104,15 @@ function groups() {
 
 function stubApi() {
   calls = [];
+  // jsdom has no layout: charts keep their fallback widths.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
@@ -81,6 +129,7 @@ function stubApi() {
         tracked = (JSON.parse(text) as { tracked: boolean }).tracked;
         return Response.json(groups().groups[1]);
       }
+      if (url.pathname === "/api/v1/data/statistics") return Response.json(STATISTICS);
       if (url.pathname === "/api/v1/data/satellites") {
         const offset = Number(url.searchParams.get("offset") ?? 0);
         return Response.json({
@@ -176,6 +225,33 @@ describe("CatalogExplorer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(calls.some((c) => c.params.get("offset") === "50")).toBe(true));
     expect(await screen.findByTestId("catalog-count")).toHaveTextContent("51–51 of 120 objects");
+  });
+
+  it("counts the population of the same filtered view", async () => {
+    snapshot = SNAPSHOT;
+    renderExplorer();
+    await screen.findByTestId("catalog-table");
+    fireEvent.change(screen.getByRole("combobox", { name: "Regime" }), { target: { value: "LEO" } });
+    fireEvent.click(screen.getByRole("button", { name: "Population" }));
+    expect(await screen.findByTestId("population-summary")).toHaveTextContent(
+      "17 objects · median mean altitude 418 km · 2 element sets older than 3 days",
+    );
+    await waitFor(() =>
+      expect(calls.some((c) => c.path === "/api/v1/data/statistics" && c.params.get("regime") === "LEO")).toBe(true),
+    );
+    // Each chart has a table view with the same numbers.
+    const regimes = screen.getByTestId("regime-chart");
+    fireEvent.click(within(regimes).getByRole("button", { name: "Table" }));
+    expect(within(regimes).getByRole("row", { name: /LEO 16 94.1%/ })).toBeInTheDocument();
+    const altitude = screen.getByTestId("altitude-chart");
+    expect(altitude).toHaveTextContent("1 objects outside 100–2,000 km are not shown");
+    fireEvent.click(within(altitude).getByRole("button", { name: "All" }));
+    expect(altitude).toHaveTextContent("both axes on log scales");
+    fireEvent.click(within(altitude).getByRole("button", { name: "Table" }));
+    expect(within(altitude).getByRole("row", { name: /No mean orbit 1/ })).toBeInTheDocument();
+    // Back to the table.
+    fireEvent.click(screen.getByRole("button", { name: "Objects" }));
+    expect(await screen.findByTestId("catalog-table")).toBeInTheDocument();
   });
 
   it("waits for CelesTrak's next update before offering a download", async () => {

@@ -114,3 +114,113 @@
   color: var(--color-text-secondary);
   font-weight: 500;
 }
+
+.model p {
+  margin: 0 0 var(--space-2);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.reals,
+.matches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.real {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  margin: 10px 0 0 var(--space-2);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--color-panel);
+}
+
+.realName,
+.matches button {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realName:hover,
+.matches button:hover {
+  background: var(--color-raised);
+}
+
+.realName[aria-pressed="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-raised);
+}
+
+.matches button .description {
+  display: inline;
+  margin-left: var(--space-2);
+}
+
+.description[data-stale] {
+  color: var(--color-status-warning);
+}
+
+.problem {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.remove {
+  min-width: 28px;
+  min-height: 28px;
+  margin-top: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.remove:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.find {
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}

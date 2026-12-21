@@ -128,6 +128,53 @@ def j2_secular_raan_change_deg(a: float, e: float, i_deg: float, duration_s: flo
     return math.degrees(rate * duration_s)
 
 
+TROPICAL_YEAR_S = 365.2421897 * 86_400.0  # the mean Sun's period
+DAY_S = 86_400.0
+
+
+def j2_secular_rates_deg_per_day(a: float, e: float, i_deg: float) -> dict[str, float]:
+    """First-order J2 rates of the node and the perigee (Vallado ch. 9; Curtis §4.7):
+    dΩ/dt = -(3/2) n J2 (R/p)^2 cos i, dω/dt = (3/4) n J2 (R/p)^2 (5 cos^2 i - 1)."""
+    n = math.sqrt(MU_EARTH / a**3)
+    p = a * (1.0 - e**2)
+    factor = n * J2_EARTH * (R_EARTH / p) ** 2
+    cos_i = math.cos(math.radians(i_deg))
+    return {
+        "raan_rate_deg_per_day": math.degrees(-1.5 * factor * cos_i) * DAY_S,
+        "arg_perigee_rate_deg_per_day": math.degrees(0.75 * factor * (5.0 * cos_i**2 - 1.0))
+        * DAY_S,
+    }
+
+
+def sun_synchronous_inclination_deg(a: float, e: float) -> float:
+    """The inclination at which dΩ/dt is the mean Sun's 360° per tropical year."""
+    n = math.sqrt(MU_EARTH / a**3)
+    p = a * (1.0 - e**2)
+    cos_i = -(2.0 * math.pi / TROPICAL_YEAR_S) / (1.5 * n * J2_EARTH * (R_EARTH / p) ** 2)
+    return math.degrees(math.acos(cos_i))
+
+
+G0 = 9.80665  # m/s^2, standard gravity (exact, CGPM 1901)
+
+
+def rocket_equation_budget(
+    delta_vs: list[float], mass_kg: float, isp_s: float, mass_is: str
+) -> dict[str, float]:
+    """Tsiolkovsky, burn after burn: m_after = m_before exp(-dv / (Isp g0)). With ``final``
+    the mass after the last burn is given and the starting mass follows from the total."""
+    ve = isp_s * G0
+    start = mass_kg if mass_is == "start" else mass_kg * math.exp(sum(delta_vs) / ve)
+    out: dict[str, float] = {"start_mass_kg": start}
+    mass = start
+    for k, dv in enumerate(delta_vs, start=1):
+        after = mass * math.exp(-dv / ve)
+        out[f"burn{k}_propellant_kg"] = mass - after
+        mass = after
+    out["final_mass_kg"] = mass
+    out["propellant_kg"] = start - mass
+    return out
+
+
 def case(
     case_id: str,
     kind: str,
@@ -338,6 +385,108 @@ def build() -> dict[str, Any]:
             tolerance={"rel": 0.01},
             implemented_by="aerospace-mcp",
             source="secular J2 nodal regression (Vallado ch. 9)",
+        ),
+        case(
+            "j2-secular-iss-like",
+            "j2_secular",
+            "Nodal regression and perigee rotation of an ISS-like orbit under J2",
+            {"semi_major_axis_m": iss_a, "eccentricity": 0.0005, "inclination_deg": 51.64},
+            expected=j2_secular_rates_deg_per_day(iss_a, 0.0005, 51.64),
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="first-order J2 secular rates (Vallado ch. 9; Curtis §4.7)",
+        ),
+        case(
+            "j2-secular-gps-like",
+            "j2_secular",
+            "A GPS-like orbit (26,560 km, i = 55°): J2 is weak this high",
+            {"semi_major_axis_m": 26_560e3, "eccentricity": 0.0, "inclination_deg": 55.0},
+            expected=j2_secular_rates_deg_per_day(26_560e3, 0.0, 55.0),
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="first-order J2 secular rates (Vallado ch. 9; Curtis §4.7)",
+        ),
+        case(
+            "j2-secular-molniya-critical",
+            "j2_secular",
+            "A Molniya orbit at the critical inclination: the perigee stands still",
+            {
+                "semi_major_axis_m": 26_600e3,
+                "eccentricity": 0.74,
+                "inclination_deg": math.degrees(math.acos(math.sqrt(0.2))),
+            },
+            expected=j2_secular_rates_deg_per_day(
+                26_600e3, 0.74, math.degrees(math.acos(math.sqrt(0.2)))
+            ),
+            # The perigee rate is zero: an absolute tolerance, in degrees a day.
+            tolerance={"abs": 1e-9},
+            implemented_by="orbital-core",
+            source="critical inclination, cos^2 i = 1/5 (Vallado ch. 9)",
+        ),
+        case(
+            "j2-secular-retrograde",
+            "j2_secular",
+            "A retrograde orbit (700 km, i = 120°): the node advances",
+            {"semi_major_axis_m": R_EARTH + 700e3, "eccentricity": 0.001, "inclination_deg": 120.0},
+            expected=j2_secular_rates_deg_per_day(R_EARTH + 700e3, 0.001, 120.0),
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="first-order J2 secular rates (Vallado ch. 9; Curtis §4.7)",
+        ),
+        case(
+            "rocket-equation-hohmann-leo-geo",
+            "rocket_equation",
+            "Propellant for the Hohmann transfer from 300 km to GEO, 1,000 kg delivered, Isp 320 s",
+            {
+                "delta_vs_ms": [
+                    hohmann(leo300, GEO_RADIUS_M)["delta_v1_ms"],
+                    hohmann(leo300, GEO_RADIUS_M)["delta_v2_ms"],
+                ],
+                "mass_kg": 1_000.0,
+                "mass_is": "final",
+                "isp_s": 320.0,
+            },
+            expected=rocket_equation_budget(
+                [
+                    hohmann(leo300, GEO_RADIUS_M)["delta_v1_ms"],
+                    hohmann(leo300, GEO_RADIUS_M)["delta_v2_ms"],
+                ],
+                1_000.0,
+                320.0,
+                "final",
+            ),
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="Tsiolkovsky's rocket equation, burn after burn (Curtis ch. 11)",
+        ),
+        case(
+            "rocket-equation-from-start-mass",
+            "rocket_equation",
+            "Three burns from a 2,000-kg start with a 220-s monopropellant thruster",
+            {
+                "delta_vs_ms": [150.0, 0.0, 420.0],
+                "mass_kg": 2_000.0,
+                "mass_is": "start",
+                "isp_s": 220.0,
+            },
+            expected=rocket_equation_budget([150.0, 0.0, 420.0], 2_000.0, 220.0, "start"),
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="Tsiolkovsky's rocket equation, burn after burn (Curtis ch. 11)",
+        ),
+        case(
+            "j2-sun-synchronous-800km",
+            "j2_secular",
+            "The sun-synchronous inclination of an 800-km circular orbit (about 98.6°)",
+            {"semi_major_axis_m": R_EARTH + 800e3, "eccentricity": 0.0},
+            expected={
+                "sun_synchronous_inclination_deg": sun_synchronous_inclination_deg(
+                    R_EARTH + 800e3, 0.0
+                )
+            },
+            tolerance={"rel": 1e-9},
+            implemented_by="orbital-core",
+            source="dΩ/dt = 360° per tropical year (Vallado ch. 9)",
         ),
     ]
     return {

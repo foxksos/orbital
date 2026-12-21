@@ -29,6 +29,7 @@ from orbital.core.models import (
     Notice,
     ValidityLimit,
 )
+from orbital.core.propellant import ELECTRIC_ISP_S, G0_M_S2, STAGE_FRACTION_LIMIT
 
 DISCLAIMER: Final = (
     "Educational use only. ORBITAL demonstrates idealized orbital mechanics; it is not "
@@ -91,6 +92,11 @@ PURE_PLANE_CHANGE_ASSUMPTIONS: Final = (
     IMPULSIVE,
     "A single burn at a node rotates the circular orbit's plane: Δv = 2 v sin(Δi / 2).",
 )
+PROPELLANT_ASSUMPTIONS: Final = (
+    "Tsiolkovsky's rocket equation, burn after burn: Δv = Isp g0 ln(m_before / m_after).",
+    IMPULSIVE,
+    "One stage, one engine: no staging, no mass dropped between burns.",
+)
 COMPARE_ASSUMPTIONS: Final = (
     TWO_BODY,
     IMPULSIVE,
@@ -149,6 +155,19 @@ VALIDITY_LIMITS: Final = (
         explanation="States the Δv and time difference to the cheapest two-impulse transfer.",
     ),
     ValidityLimit(
+        code="beyond_one_stage",
+        severity="warning",
+        condition=f"Propellant over {STAGE_FRACTION_LIMIT:.0%} of the starting mass",
+        explanation="More than a single stage carries: it would need staging.",
+    ),
+    ValidityLimit(
+        code="low_thrust",
+        severity="warning",
+        condition=f"Specific impulse above {ELECTRIC_ISP_S:,.0f} s (electric propulsion)",
+        explanation="Electric thrusters push too gently for impulsive burns: a low-thrust "
+        "spiral needs more Δv than an impulsive transfer.",
+    ),
+    ValidityLimit(
         code="combined_plane_change_cheaper",
         severity="info",
         condition="A separate plane change",
@@ -193,7 +212,7 @@ def model_card() -> ModelCard:
                 symbol="J2",
                 value=J2_EARTH,
                 unit="1",
-                source="EGM-96 / JGM-3 (via aerospace-mcp); used from milestone M5",
+                source="EGM-96 / JGM-3 (via aerospace-mcp): the J2 drift of catalog orbits",
             ),
             ModelConstant(
                 name="Earth's rotation rate",
@@ -201,6 +220,13 @@ def model_card() -> ModelCard:
                 value=OMEGA_EARTH_RAD_S,
                 unit="rad s^-1",
                 source="IERS (via aerospace-mcp)",
+            ),
+            ModelConstant(
+                name="Standard gravity",
+                symbol="g0",
+                value=G0_M_S2,
+                unit="m s^-2",
+                source="CGPM 1901 (exact): turns a specific impulse into an exhaust velocity",
             ),
             ModelConstant(
                 name="Earth's sphere of influence",
@@ -228,6 +254,16 @@ def model_card() -> ModelCard:
                 dynamics="two-body, impulsive burns",
                 assumptions=list(BI_ELLIPTIC_ASSUMPTIONS),
                 not_modeled=[*not_modeled, "finite burns"],
+            ),
+            FeatureModel(
+                feature="propellant",
+                dynamics="the rocket equation, impulsive burns",
+                assumptions=list(PROPELLANT_ASSUMPTIONS),
+                not_modeled=[
+                    "gravity losses of finite burns",
+                    "staging",
+                    "propellant margins, residuals and boil-off",
+                ],
             ),
             FeatureModel(
                 feature="plane_change",

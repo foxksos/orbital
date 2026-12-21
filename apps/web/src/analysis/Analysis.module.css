@@ -35,6 +35,10 @@
   color: var(--color-text-primary);
 }
 
+.spaced {
+  margin-top: var(--space-4);
+}
+
 .note {
   max-width: 80ch;
   font-size: var(--text-sm);
@@ -149,6 +153,10 @@
   background: var(--color-canvas);
   color: var(--color-text-primary);
   font: inherit;
+}
+
+.stationForm input.wide {
+  width: auto;
 }
 
 .primary {

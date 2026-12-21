@@ -6,9 +6,17 @@ import { SimulationProvider, useSimulation } from "@/sim/context";
 import { TimeControls } from "@/workbench/TimeControls";
 import { ChartsPanel } from "./ChartsPanel";
 import { ConfigurePanel } from "./ConfigurePanel";
-import { fieldOf, useCompare, useDebounced, useSweep, ValidationProblem } from "./data";
+import { fieldOf, useCompare, useDebounced, usePropellant, useSweep, ValidationProblem } from "./data";
 import { ResultsPanel } from "./ResultsPanel";
-import { compareRequest, parseScenario, radiusM, type Scenario, scenarioToSearch, sweepRequest } from "./scenario";
+import {
+  compareRequest,
+  parseScenario,
+  propellantRequest,
+  radiusM,
+  type Scenario,
+  scenarioToSearch,
+  sweepRequest,
+} from "./scenario";
 import { animationWindowS, burnGroups, trajectoryView } from "./trajectory";
 import { type TransferCamera } from "./TransferScene";
 import { TransferViewport } from "./TransferViewport";
@@ -85,6 +93,20 @@ function Workbench() {
     clock.getState().setWindow(windowS, rateToPlay(windowS, PLAY_SECONDS, TRANSFER_RATES));
   }, [view, clock]);
 
+  // The rocket equation for the selected strategy's burns and the spacecraft as typed.
+  const propellant = usePropellant(
+    result ? propellantRequest(settled, result.burns.map((b) => b.delta_v_ms)) : null,
+  );
+  const spacecraftErrors = useMemo(() => {
+    const byField: Partial<Record<keyof Scenario, string>> = {};
+    const problem = propellant.error instanceof ValidationProblem ? propellant.error : null;
+    for (const d of problem?.details ?? []) {
+      const field = fieldOf(d.loc);
+      if (field && !byField[field]) byField[field] = d.msg;
+    }
+    return byField;
+  }, [propellant.error]);
+
   const radii = [settled.fromAltitudeKm, settled.toAltitudeKm].map((a) => radiusM(a) / 1e6);
   if (scenario.selected === "bi-elliptic" && result?.intermediate_radius_m) radii.push(result.intermediate_radius_m / 1e6);
   const fitDistance = Math.min(Math.max(2.9 * Math.max(...radii), 26), 3_000);
@@ -99,7 +121,7 @@ function Workbench() {
 
   return (
     <div className={styles.workbench}>
-      <ConfigurePanel scenario={scenario} onChange={setScenario} errors={errors} />
+      <ConfigurePanel scenario={scenario} onChange={setScenario} errors={{ ...errors, ...spacecraftErrors }} />
       <div className={styles.stage}>
         <TransferViewport
           initialOrbit={data?.reference_orbits?.initial_orbit.positions_m ?? null}
@@ -126,6 +148,8 @@ function Workbench() {
         selected={scenario.selected}
         onSelect={(selected) => setScenario({ ...scenario, selected })}
         error={apiProblem}
+        propellant={propellant.isError ? undefined : propellant.data}
+        massIs={settled.massIs}
       />
     </div>
   );

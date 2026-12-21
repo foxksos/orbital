@@ -11,6 +11,8 @@ export function ChartFrame({
   table,
   children,
   busy = false,
+  actions,
+  testId,
 }: {
   title: string;
   caption?: string;
@@ -18,13 +20,17 @@ export function ChartFrame({
   table: ReactNode;
   children: ReactNode;
   busy?: boolean;
+  /** Controls beside the table toggle (a scope or scale switch). */
+  actions?: ReactNode;
+  testId?: string;
 }) {
   const [showTable, setShowTable] = useState(false);
   return (
-    <figure className={styles.frame} data-busy={busy || undefined}>
+    <figure className={styles.frame} data-busy={busy || undefined} data-testid={testId}>
       <figcaption className={styles.head}>
         <span className={styles.title}>{title}</span>
         {caption && <span className={styles.caption}>{caption}</span>}
+        {actions}
         <button
           type="button"
           className={styles.tableToggle}

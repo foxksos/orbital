@@ -3,9 +3,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createApiClient } from "@/lib/api/client";
-import { type CompareRequest, type Scenario, type SweepRequest } from "./scenario";
+import { type CompareRequest, type PropellantRequest, type Scenario, type SweepRequest } from "./scenario";
 
 export type CompareResponse = Awaited<ReturnType<typeof compare>>;
+export type PropellantResponse = Awaited<ReturnType<typeof propellant>>;
 export type SweepResponse = Awaited<ReturnType<typeof sweep>>;
 export type StrategyOutcome = CompareResponse["outcomes"][number];
 export type TransferResult = NonNullable<StrategyOutcome["result"]>;
@@ -37,6 +38,24 @@ async function sweep(body: SweepRequest) {
   });
   if (data) return data;
   throw failure(response.status, error);
+}
+
+async function propellant(body: PropellantRequest) {
+  const { data, error, response } = await createApiClient().POST("/v1/maneuvers/propellant", { body });
+  if (data) return data;
+  throw failure(response.status, error);
+}
+
+/** Propellant for the selected strategy's burns (null: nothing to burn yet). */
+export function usePropellant(body: PropellantRequest | null) {
+  return useQuery({
+    queryKey: ["propellant", body],
+    queryFn: () => propellant(body!),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: Infinity,
+  });
 }
 
 export function useCompare(body: CompareRequest) {
@@ -76,6 +95,8 @@ const FIELD_BY_LOC: Record<string, keyof Scenario> = {
   "target.inclination_deg": "toInclinationDeg",
   raan_deg: "raanDeg",
   intermediate_radius_m: "rbKm",
+  mass_kg: "massKg",
+  isp_s: "ispS",
 };
 
 /**

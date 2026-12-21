@@ -14,7 +14,9 @@ import {
   useSatelliteState,
   useTrack,
 } from "./api";
+import { Drift } from "./Drift";
 import { GroundTrackMap } from "./GroundTrackMap";
+import { Transfer } from "./Transfer";
 import styles from "./Analysis.module.css";
 
 const STATION_KEY = "orbital.groundStation";
@@ -197,6 +199,9 @@ export default function SatelliteView({ norad }: { norad: number }) {
           NORAD {es.norad_id} · {es.object_id ?? "no COSPAR id"} · {es.regime ?? "regime unknown"} · element set of {formatWhen(es.epoch)} from
           snapshot {es.snapshot.id} of {es.snapshot.group} (download #{es.snapshot.fetch_id})
         </p>
+        <p className={dataStyles.meta}>
+          <Link href={`/?sats=${es.norad_id}`}>Show in the 3D view</Link>
+        </p>
       </header>
 
       <h2 className={dataStyles.heading}>Now</h2>
@@ -244,6 +249,10 @@ export default function SatelliteView({ norad }: { norad: number }) {
       )}
 
       <Passes norad={norad} station={station} onStation={setStation} />
+
+      <Drift norad={norad} />
+
+      <Transfer norad={norad} />
 
       <h2 className={dataStyles.heading}>Model</h2>
       <ul className={styles.note} data-testid="model">

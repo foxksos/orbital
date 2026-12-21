@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import {
+  ENGINES,
   ORBIT_PRESETS,
   SCENARIO_PRESETS,
   type Scenario,
 } from "./scenario";
 import styles from "./Transfer.module.css";
 
-type NumericField = Exclude<keyof Scenario, "selected">;
+type NumericField = Exclude<keyof Scenario, "selected" | "massIs">;
 
 /** A number input that keeps what the user types until it parses. */
 function NumberField({
@@ -164,6 +165,54 @@ export function ConfigurePanel({
           error={errors.rbKm}
           hint="At least the larger orbit's radius; at most 924,500 km."
         />
+      </fieldset>
+      <fieldset className={styles.group}>
+        <legend>Spacecraft (rocket equation)</legend>
+        <NumberField
+          id="mass"
+          label="Mass"
+          unit="kg"
+          value={scenario.massKg}
+          onChange={(v) => update("massKg", v)}
+          error={errors.massKg}
+        />
+        <div className={styles.field}>
+          <label htmlFor="mass-is">The mass is</label>
+          {/* In an input row, so it lines up with the fields beside their units. */}
+          <div className={styles.inputRow}>
+            <select
+              id="mass-is"
+              className={styles.select}
+              value={scenario.massIs}
+              onChange={(e) => onChange({ ...scenario, massIs: e.target.value === "start" ? "start" : "final" })}
+            >
+              <option value="final">after the last burn (delivered)</option>
+              <option value="start">before the first burn</option>
+            </select>
+            <span className={styles.unit} aria-hidden="true" />
+          </div>
+        </div>
+        <NumberField
+          id="isp"
+          label="Specific impulse"
+          unit="s"
+          value={scenario.ispS}
+          onChange={(v) => update("ispS", v)}
+          error={errors.ispS}
+        />
+        <div className={styles.presetRow} role="group" aria-label="Typical engines">
+          {ENGINES.map((engine) => (
+            <button
+              key={engine.label}
+              type="button"
+              className={styles.chip}
+              aria-pressed={scenario.ispS === engine.ispS}
+              onClick={() => update("ispS", engine.ispS)}
+            >
+              {engine.label} {engine.ispS} s
+            </button>
+          ))}
+        </div>
       </fieldset>
     </aside>
   );

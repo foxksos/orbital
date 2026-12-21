@@ -5,6 +5,7 @@ import {
   compareRequest,
   DEFAULT_SCENARIO,
   parseScenario,
+  propellantRequest,
   radiusM,
   scenarioToSearch,
   sweepRequest,
@@ -77,6 +78,19 @@ describe("scenario URL state", () => {
     expect(parseScenario(scenarioToSearch(scenario))).toEqual(scenario);
     expect(parseScenario("?from=abc&to=&sel=warp").fromAltitudeKm).toBe(DEFAULT_SCENARIO.fromAltitudeKm);
     expect(parseScenario("?sel=warp").selected).toBe(DEFAULT_SCENARIO.selected);
+  });
+
+  it("carries the spacecraft for the rocket equation, and asks for its propellant", () => {
+    const scenario = { ...DEFAULT_SCENARIO, massKg: 2_500, massIs: "start" as const, ispS: 220 };
+    expect(parseScenario(scenarioToSearch(scenario))).toEqual(scenario);
+    expect(scenarioToSearch(scenario)).toContain("m=2500");
+    expect(parseScenario("?mis=wet").massIs).toBe("final"); // the default: the mass delivered
+    expect(propellantRequest(scenario, [2425.73, 1466.82])).toEqual({
+      delta_vs_ms: [2425.73, 1466.82],
+      mass_kg: 2_500,
+      mass_is: "start",
+      isp_s: 220,
+    });
   });
 
   it("asks the API for every strategy, in SI units", () => {

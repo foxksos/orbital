@@ -9,9 +9,15 @@
 import type { Vec3 } from "./kepler";
 
 export const SCENE_UNIT_M = 1_000_000;
+export const SCENE_UNIT_KM = SCENE_UNIT_M / 1_000;
 
 export function eciToScene(position: Vec3): Vec3 {
   return [position[0] / SCENE_UNIT_M, position[2] / SCENE_UNIT_M, -position[1] / SCENE_UNIT_M];
+}
+
+/** A TEME position in km (SGP4's frame and unit) in scene coordinates; see teme.ts. */
+export function temeKmToScene(rKm: Vec3): Vec3 {
+  return [rKm[0] / SCENE_UNIT_KM, rKm[2] / SCENE_UNIT_KM, -rKm[1] / SCENE_UNIT_KM];
 }
 
 /** Flat [x, y, z, x, y, z, …] scene coordinates for a list of ECI points. */

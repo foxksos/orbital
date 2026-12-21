@@ -21,6 +21,8 @@ from orbital.core.models import (
     OrbitSampleRequest,
     OrbitSampleResponse,
     PlaneChangeRequest,
+    PropellantRequest,
+    PropellantResponse,
     TransferResponse,
 )
 
@@ -119,3 +121,14 @@ def post_plane_change(request: PlaneChangeRequest) -> TransferResponse:
 )
 def post_compare(request: CompareRequest) -> CompareResponse:
     return service.compare(request)
+
+
+@router.post(
+    "/maneuvers/propellant",
+    operation_id="propellantBudget",
+    summary="Propellant for a sequence of burns, by the rocket equation",
+    tags=["maneuvers"],
+    responses=_ERRORS,
+)
+def post_propellant(request: PropellantRequest) -> PropellantResponse:
+    return service.propellant(request)

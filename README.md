@@ -8,28 +8,36 @@ with no paid AI service.
 
 
 **Status:** the orbital-mechanics workbench (M0–M3), the research
-foundations (R0), the paper library (R1), the data explorer (R2) and the
-SGP4 core of orbital analysis (R3a) are done; R3b (real satellites in 3D,
-population statistics, J2 and Lambert) is next.
+foundations (R0), the paper library (R1), the data explorer (R2) and
+orbital analysis (R3a and R3b: SGP4, real satellites in 3D, population
+statistics, J2 drift, Lambert transfers and the rocket equation) are done;
+research visualizations (R4) and reports (R5) are next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
-  chosen one fly in 3D with its burns and Δv arrows, read its Δv budget and
-  telemetry, and explore the Δv against flight time and r_b trade-offs. The
-  scenario lives in the URL.
-- `/`, illustrative orbits (ISS-like, GEO, Molniya, a GPS-like
-  constellation) around an Earth rotating at sidereal rate.
+  chosen one fly in 3D with its burns and Δv arrows, read its Δv budget,
+  the propellant it takes (the rocket equation, for your spacecraft's mass
+  and engine) and telemetry, and explore the Δv against flight time and r_b
+  trade-offs. The scenario lives in the URL.
+- `/`, the 3D view: real catalog satellites where SGP4 puts them (find them
+  by name or NORAD number; each is labeled with its model and data age, and
+  `?sats=25544,20580` opens a set), beside illustrative orbits (ISS-like,
+  GEO, Molniya, a GPS-like constellation), around an Earth rotating at
+  sidereal rate.
 - `/model`, the model card: constants, assumptions and validity limits.
 - `/data`, the satellite catalog: download any of CelesTrak's groups (the
   active-satellite catalog, stations, GPS, Starlink, …), browse its objects
-  by regime, inclination, mean perigee and apogee and data age, export CSV
-  that names the download every row came from, and have chosen groups
-  refreshed on schedule. Below it, the public sources ORBITAL downloads
+  by regime, inclination, mean perigee and apogee and data age, see the
+  population of the same selection (regimes, mean altitude, inclination),
+  export CSV that names the download every row came from, and have chosen
+  groups refreshed on schedule. Below it, the public sources ORBITAL downloads
   from (arXiv, CelesTrak, NASA NTRS, NASA's ISS trajectory), their rules,
   and the log of every download with its time, license and checksum.
 - `/satellites/<NORAD id>`, one satellite propagated with SGP4 (open it
-  from the catalog): where it is now, its ground track on a world map, and
-  its passes over a ground station you enter, each result naming the
-  element set and download it came from.
+  from the catalog): where it is now, its ground track on a world map, its
+  passes over a ground station you enter, how J2 turns its orbit (and
+  whether it is sun-synchronous, with its node's local time), and the Δv to
+  reach another catalog satellite (Lambert, over a range of flight times),
+  each result naming the element set and download it came from.
 - `/library`, the paper library: add PDFs from your computer, or search
   arXiv and NASA's Technical Reports Server and add papers from them. Search
   the full text with filters for year, source, tag and author, tag papers,
@@ -242,13 +250,17 @@ its browser first with `pnpm --filter web exec playwright install chromium`.
 
 ### Generated files
 
-Two files are generated and committed. CI fails if either is stale.
+These files are generated and committed. CI fails if one is stale.
 
 - **API types**: after changing an endpoint, run `pnpm gen:openapi`. It
   rewrites `services/api/openapi.json` and
   `apps/web/src/lib/api/schema.d.ts`.
-- **Golden vectors**: `packages/golden/transfers.json` comes from
-  `packages/golden/derive.py`. Run `pnpm gen:golden` and review the diff.
+- **Golden vectors**: `packages/golden/transfers.json` and
+  `propagation.json` come from `packages/golden/derive.py`. Run
+  `pnpm gen:golden` and review the diff.
+- **The 3D view's parity file**: `packages/golden/satellite_parity.json`
+  comes from the backend. After changing the ephemeris sampling, run
+  `uv run python scripts/derive_satellite_parity.py` in `services/api`.
 
 ## Dependency upgrades
 

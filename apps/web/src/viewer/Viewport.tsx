@@ -2,8 +2,11 @@
 
 import { Canvas } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
+import { formatAge } from "@/data/format";
 import { useSimulation } from "@/sim/context";
+import { realId, useRealSatelliteData, useSimTimeMs } from "@/sim/real";
 import { type CameraMode, useView } from "@/sim/view";
+import { color } from "@/styles/tokens";
 import { AXES } from "./EciAxes";
 import { activeSatellites, Scene } from "./Scene";
 import styles from "./Viewport.module.css";
@@ -20,6 +23,9 @@ export default function Viewport() {
   const { active, selectedSatelliteId, cameraMode, showAxes, setCameraMode, setShowAxes } =
     useView();
   const labels = useRef(new Map<string, HTMLElement>());
+  const reals = useRealSatelliteData();
+  // Element-set ages in the labels follow the clock once a second.
+  const nowMs = useSimTimeMs(1_000);
 
   const labelItems = useMemo(() => {
     const items: { id: string; text: string; color: string; kind: "satellite" | "axis" }[] = [];
@@ -32,16 +38,28 @@ export default function Viewport() {
     if (selected && !items.some((i) => i.id === selected.def.id)) {
       items.push({ id: selected.def.id, text: selected.def.name, color: selected.preset.color, kind: "satellite" });
     }
+    // Real satellites are always labeled: name, model and how old their elements are.
+    for (const { norad, data } of reals) {
+      if (!data) continue;
+      const days = (nowMs - data.epochMs) / 86_400_000;
+      const age = days >= 0 ? `${formatAge(days)} old` : `epoch ${formatAge(days)}`;
+      items.push({
+        id: realId(norad),
+        text: `${data.elementSet.object_name} · SGP4 · ${age}`,
+        color: color.seriesNeutral,
+        kind: "satellite",
+      });
+    }
     if (showAxes) for (const axis of AXES) items.push({ id: axis.id, text: axis.text, color: "", kind: "axis" });
     return items;
-  }, [presets, active, selectedSatelliteId, showAxes]);
+  }, [presets, active, selectedSatelliteId, showAxes, reals, nowMs]);
 
   return (
     <div className={styles.viewport}>
       <div
         className={styles.canvas}
         role="img"
-        aria-label="3D view of the Earth and the active orbits in an Earth-centered inertial frame"
+        aria-label="3D view of the Earth with the active orbits and real satellites in an Earth-centered inertial frame"
       >
         <Canvas
           flat

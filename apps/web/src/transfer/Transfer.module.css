@@ -133,6 +133,18 @@
   font-size: var(--text-sm);
 }
 
+.select {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
 .inputRow input[aria-invalid="true"] {
   border-color: var(--color-status-critical);
 }
@@ -397,4 +409,23 @@
   background: var(--color-raised);
   color: var(--color-text-primary);
   box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+/* Propellant (the rocket equation) under the burns. */
+.propellant {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.propellant strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.burnPropellant {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
 }

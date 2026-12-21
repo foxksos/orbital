@@ -7,6 +7,7 @@
   "exports": {
     ".": "./index.ts",
     "./transfers.json": "./transfers.json",
-    "./propagation.json": "./propagation.json"
+    "./propagation.json": "./propagation.json",
+    "./satellite_parity.json": "./satellite_parity.json"
   }
 }

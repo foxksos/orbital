@@ -55,6 +55,11 @@ FRAMES: Final = (
 EOP_LAST_MJD: Final = float(_EOP_TABLE["MJD"][-1].value)
 
 
+def gmst_deg(times: Time) -> NDArray[np.float64]:
+    """Greenwich mean sidereal time (IAU 1982, from UT1): the angle TEME turns by to the Earth."""
+    return np.asarray(times.sidereal_time("mean", "greenwich", model="IAU1982").deg, dtype=float)
+
+
 def itrs(times: Time, r_teme_km: NDArray[np.float64]) -> NDArray[np.float64]:
     """Earth-fixed (ITRS) positions in km."""
     teme = TEME(CartesianRepresentation(r_teme_km.T * u.km), obstime=times)

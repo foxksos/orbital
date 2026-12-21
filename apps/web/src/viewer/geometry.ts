@@ -35,3 +35,28 @@ export function seededRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
+
+/** A label's rectangle on screen, CSS pixels. */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function boxesOverlap(a: Box, b: Box, gap = 2): boolean {
+  return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+}
+
+/**
+ * Which labels to show, given in priority order: each one unless it would
+ * overlap one shown before it (null: not on screen at all).
+ */
+export function declutter(boxes: readonly (Box | null)[]): boolean[] {
+  const shown: Box[] = [];
+  return boxes.map((box) => {
+    if (!box || shown.some((other) => boxesOverlap(other, box))) return false;
+    shown.push(box);
+    return true;
+  });
+}

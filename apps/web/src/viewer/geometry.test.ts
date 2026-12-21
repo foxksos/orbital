@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom, segmentHitsSphere } from "./geometry";
+import { boxesOverlap, declutter, seededRandom, segmentHitsSphere } from "./geometry";
 
 const o = { x: 0, y: 0, z: 0 };
 
@@ -26,5 +26,23 @@ describe("seededRandom", () => {
     expect(values).toEqual(Array.from({ length: 1000 }, () => b()));
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...values)).toBeLessThan(1);
+  });
+});
+
+describe("declutter", () => {
+  const box = (x: number, y: number) => ({ x, y, w: 100, h: 20 });
+
+  it("keeps labels in priority order and hides those that would overlap", () => {
+    expect(declutter([box(0, 0), box(50, 10), box(0, 40), null, box(200, 0)])).toEqual([true, false, true, false, true]);
+  });
+
+  it("hides only against labels it keeps", () => {
+    // The second overlaps the first and is hidden; the third overlaps only the second, so it stays.
+    expect(declutter([box(0, 0), box(90, 0), box(180, 0)])).toEqual([true, false, true]);
+  });
+
+  it("leaves a small gap between labels", () => {
+    expect(boxesOverlap(box(0, 0), box(101, 0))).toBe(true);
+    expect(boxesOverlap(box(0, 0), box(103, 0))).toBe(false);
   });
 });

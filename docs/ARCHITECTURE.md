@@ -471,6 +471,44 @@ ephemeris (the `nasa-iss` source) and compares it with SGP4 from the
 newest ISS element set, by element-set age, in radial, in-track and
 cross-track components.
 
+### 4.4 Real satellites in 3D, statistics and orbit tools (R3b)
+
+Decided in [ADR 0011](adr/0011-real-satellites-in-3d-and-orbit-tools.md);
+the physics and its validation are in [SCIENCE.md §6.2–§10](SCIENCE.md).
+
+**Real satellites in the 3D view.** The workbench keeps up to twelve NORAD
+numbers in a store mirrored to `?sats=`. For each, a TanStack query fetches
+`/v1/analysis/satellites/{norad}/ephemeris` for the clock's epoch and window
+(`orbital.analysis.ephemeris`: SGP4 states and their rates, padded by half
+an orbit). `physics/teme.ts` interpolates them (cubic Hermite) and turns
+them into WGS-84 coordinates with the view's own GMST. The frame loop
+places each marker from the ephemeris, writes the state for the panel's
+readouts (`sim/live.ts`), and redraws one revolution of each orbit around
+the satellite in place (`viewer/EphemerisPath.tsx`, a preallocated line
+buffer). Labels that would overlap give way, the selected satellite's
+first. The panel finds satellites in the largest downloaded group by name
+or NORAD number.
+
+**Population statistics.** `GET /v1/data/statistics` takes the catalog
+table's filters (`orbital.catalog.statistics`, through the store's
+filtered-columns query) and returns regime counts and histograms of mean
+altitude and inclination, with what falls outside each; the Data page's
+Population view draws them (`charts/HistogramChart.tsx`), each with its
+table.
+
+**Orbit tools on the satellite page.** `GET …/drift` (`orbital.core.j2`:
+closed-form secular rates, the sun-synchronous inclination and the node's
+mean local time, beside SGP4's own rates) and `GET …/transfer?to=…`
+(`orbital.analysis.lambert`: aerospace-mcp's Izzo solver over a sweep of
+flight times between two SGP4 states, the cheapest arc of up to three
+turns, checked against the atmosphere).
+
+**Propellant on the Transfers page.** `POST /v1/maneuvers/propellant`
+(`orbital.core.propellant`, the rocket equation burn by burn) takes the
+selected strategy's burns and the spacecraft in the scenario (mass, whether
+it is the start or the delivered mass, Isp), which the URL carries with the
+orbits.
+
 ---
 
 ## 5. The AI assistant (M4, archived)

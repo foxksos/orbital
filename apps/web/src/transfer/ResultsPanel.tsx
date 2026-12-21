@@ -6,9 +6,9 @@ import { AssumptionsBadge } from "@/components/AssumptionsBadge";
 import { R_EARTH_M } from "@/physics/constants";
 import { formatDeltaV, formatElapsed, formatFlightTime, formatKm, formatSpeed } from "@/sim/format";
 import { useClock } from "@/sim/context";
-import type { CompareResponse, StrategyOutcome } from "./data";
+import type { CompareResponse, PropellantResponse, StrategyOutcome } from "./data";
 import { spacecraftLive } from "./live";
-import { STRATEGIES, type StrategyKey } from "./scenario";
+import { type MassIs, STRATEGIES, type StrategyKey } from "./scenario";
 import { deltaVSpentMs, type Phase } from "./trajectory";
 import styles from "./Transfer.module.css";
 
@@ -67,16 +67,47 @@ function Telemetry({ outcome }: { outcome: StrategyOutcome }) {
   );
 }
 
+const kgFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/** "1,861 kg" (whole kilograms). */
+export function formatKg(kg: number): string {
+  return `${kgFormat.format(kg)} kg`;
+}
+
+function PropellantSummary({ propellant, massIs }: { propellant: PropellantResponse; massIs: MassIs }) {
+  const r = propellant.result;
+  return (
+    <>
+      <p className={styles.propellant} data-testid="propellant-total">
+        Propellant <strong>{formatKg(r.propellant_kg)}</strong> ({(100 * r.propellant_fraction).toFixed(0)}% of{" "}
+        {formatKg(r.start_mass_kg)} at the start, {formatKg(r.final_mass_kg)}{" "}
+        {massIs === "final" ? "delivered" : "after the last burn"}), at an exhaust velocity of{" "}
+        {kgFormat.format(r.exhaust_velocity_ms)} m/s.
+      </p>
+      {propellant.model.notices.map((n) => (
+        <p key={n.code} className={styles.notice} data-severity={n.severity}>
+          {n.message}
+        </p>
+      ))}
+    </>
+  );
+}
+
 export function ResultsPanel({
   data,
   selected,
   onSelect,
   error,
+  propellant,
+  massIs,
 }: {
   data: CompareResponse | undefined;
   selected: StrategyKey;
   onSelect: (key: StrategyKey) => void;
   error: string | null;
+  /** The rocket equation for the selected strategy's burns, once computed. */
+  propellant?: PropellantResponse;
+  massIs: MassIs;
 }) {
   const outcome = data?.outcomes.find((o) => o.key === selected);
   return (
@@ -148,11 +179,17 @@ export function ResultsPanel({
                   Δv{sub(k + 1)} {ROLE[b.role]}
                   {b.plane_change_deg > 0 && ` + ${b.plane_change_deg.toFixed(1)}° plane`}
                   <span className={styles.burnTime}>{formatElapsed(b.time_s)}</span>
+                  {propellant?.result.burns[k] && (
+                    <span className={styles.burnPropellant}>{formatKg(propellant.result.burns[k]!.propellant_kg)} of propellant</span>
+                  )}
                 </span>
                 <span className={styles.num}>{formatDeltaV(b.delta_v_ms)}</span>
               </li>
             ))}
           </ol>
+          {propellant && propellant.result.burns.length === outcome.result.burns.length && (
+            <PropellantSummary propellant={propellant} massIs={massIs} />
+          )}
           {(outcome.notices ?? []).map((n) => (
             <p key={n.code} className={styles.notice} data-severity={n.severity}>
               {n.message}

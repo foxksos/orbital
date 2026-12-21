@@ -216,16 +216,24 @@ within 1.2 cm; Vallado's frame example within 0.29 m (ITRF) and 4 mm
 set's epoch, growing a few kilometres a day along the track (SCIENCE.md
 §6.1).
 
-### R3b: Orbital analysis, the rest (M)
-*Depends on R3a.*
+### R3b: Orbital analysis, the rest (M): done
+*Depends on R3a.* Decided in ADR 0011.
 - Real satellites in the 3D view, labeled with their model (SGP4) and data
-  age, drawn from positions the backend computes.
+  age, drawn from positions the backend computes (sampled SGP4, interpolated
+  in the browser).
 - Population statistics (altitude, inclination, regimes) for a snapshot.
 - From the old M5: J2 drift, Lambert, the rocket equation.
 
 **Exit:** a chosen set of catalog satellites flies in the 3D view at the
 positions the satellite pages report; the population statistics match the
 catalog's counts.
+**Status:** met (2026-12-21). Eight real satellites (ISS, HST, Tianhe, a GPS
+satellite, a geostationary one, a Molniya-type orbit, THEMIS E and MMS 3)
+agree with their satellite pages to the displayed digits at 32 times over
+56 hours; the browser's interpolation stays within 5.2 m of SGP4 and its
+ground positions within 55 m of Astropy's. On the 16,954-object snapshot,
+the statistics equal the table's counts in nine filtered views
+(SCIENCE.md §6.2, §7).
 
 ### R4: Research visualizations (M)
 *Grows alongside R2 and R3.*

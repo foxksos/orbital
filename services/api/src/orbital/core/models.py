@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Vector3 = tuple[float, float, float]
 Severity = Literal["info", "warning"]
@@ -340,3 +340,55 @@ class ModelCard(BaseModel):
     constants: list[ModelConstant]
     features: list[FeatureModel]
     validity_limits: list[ValidityLimit]
+
+
+# ---------------------------------------------------------------- propellant
+
+
+class PropellantRequest(InputModel):
+    """Tsiolkovsky's rocket equation for a sequence of burns."""
+
+    delta_vs_ms: list[float] = Field(
+        min_length=1, max_length=20, description="Each burn's Δv, in order (m/s)."
+    )
+    mass_kg: float = Field(gt=0, le=1e7, description="Spacecraft mass (kg).", examples=[1000.0])
+    mass_is: Literal["start", "final"] = Field(
+        default="start",
+        description="`start`: the mass before the first burn. `final`: after the last one "
+        "(dry mass and payload): the propellant to carry is found.",
+    )
+    isp_s: float = Field(
+        gt=0,
+        le=20_000,
+        description="Specific impulse (s): 220 for hydrazine, 320 biprop.",
+        examples=[320.0],
+    )
+
+    @field_validator("delta_vs_ms")
+    @classmethod
+    def _non_negative(cls, values: list[float]) -> list[float]:
+        if any(v < 0 for v in values):
+            raise ValueError("every Δv is zero or more")
+        return values
+
+
+class BurnPropellantOut(BaseModel):
+    delta_v_ms: float
+    mass_before_kg: float
+    propellant_kg: float
+    mass_after_kg: float
+
+
+class PropellantResult(BaseModel):
+    burns: list[BurnPropellantOut]
+    start_mass_kg: float
+    final_mass_kg: float
+    propellant_kg: float
+    propellant_fraction: float = Field(description="Propellant over the starting mass.")
+    mass_ratio: float = Field(description="Starting mass over final mass.")
+    exhaust_velocity_ms: float = Field(description="Isp times standard gravity.")
+
+
+class PropellantResponse(BaseModel):
+    result: PropellantResult
+    model: ModelInfo

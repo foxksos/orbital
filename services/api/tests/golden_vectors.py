@@ -11,7 +11,15 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 GOLDEN_FILE = Path(__file__).resolve().parents[3] / "packages" / "golden" / "transfers.json"
 
-Kind = Literal["hohmann", "bi_elliptic", "plane_change", "orbit_period", "j2_raan_drift"]
+Kind = Literal[
+    "hohmann",
+    "bi_elliptic",
+    "plane_change",
+    "orbit_period",
+    "j2_raan_drift",
+    "j2_secular",
+    "rocket_equation",
+]
 
 
 class Tolerance(BaseModel):

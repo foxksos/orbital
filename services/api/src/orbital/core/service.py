@@ -22,6 +22,7 @@ from orbital.core.model_card import (
     HOHMANN_ASSUMPTIONS,
     ORBIT_ASSUMPTIONS,
     PLANE_CHANGE_ASSUMPTIONS,
+    PROPELLANT_ASSUMPTIONS,
     PURE_PLANE_CHANGE_ASSUMPTIONS,
     model_info,
 )
@@ -31,6 +32,7 @@ from orbital.core.models import (
     BiEllipticSweepRequest,
     BiEllipticSweepResponse,
     BurnOut,
+    BurnPropellantOut,
     CircularOrbit,
     CoastOut,
     CompareRequest,
@@ -49,6 +51,9 @@ from orbital.core.models import (
     PlaneChangeRequest,
     PlaneChangeSpec,
     PolylineOut,
+    PropellantRequest,
+    PropellantResponse,
+    PropellantResult,
     ReferenceOrbits,
     StrategyOutcome,
     SweepBaseline,
@@ -57,6 +62,7 @@ from orbital.core.models import (
     TransferResult,
     TransferTrajectory,
 )
+from orbital.core.propellant import ELECTRIC_ISP_S, STAGE_FRACTION_LIMIT, budget
 from orbital.core.validity import km, range_notices, require_conic, require_radius
 
 #: Direction change allowed between drawing samples of transfers and orbits.
@@ -537,4 +543,48 @@ def orbit_sample(request: OrbitSampleRequest) -> OrbitSampleResponse:
         model=model_info(
             ORBIT_ASSUMPTIONS, range_notices(conic.periapsis_radius_m, conic.apoapsis_radius_m)
         ),
+    )
+
+
+def propellant(request: PropellantRequest) -> PropellantResponse:
+    """Propellant for a sequence of burns, by the rocket equation."""
+    b = budget(request.delta_vs_ms, request.mass_kg, request.isp_s, request.mass_is)
+    notices: list[Notice] = []
+    if b.propellant_fraction > STAGE_FRACTION_LIMIT:
+        notices.append(
+            Notice(
+                code="beyond_one_stage",
+                severity="warning",
+                message=f"Propellant would be {b.propellant_fraction:.0%} of the starting mass: "
+                "more than a single stage carries.",
+            )
+        )
+    if request.isp_s > ELECTRIC_ISP_S:
+        notices.append(
+            Notice(
+                code="low_thrust",
+                severity="warning",
+                message="This is electric propulsion: its thrust is far too low for impulsive "
+                "burns, and a low-thrust spiral needs more Δv than these.",
+            )
+        )
+    return PropellantResponse(
+        result=PropellantResult(
+            burns=[
+                BurnPropellantOut(
+                    delta_v_ms=burn.delta_v_m_s,
+                    mass_before_kg=burn.mass_before_kg,
+                    propellant_kg=burn.propellant_kg,
+                    mass_after_kg=burn.mass_after_kg,
+                )
+                for burn in b.burns
+            ],
+            start_mass_kg=b.start_mass_kg,
+            final_mass_kg=b.final_mass_kg,
+            propellant_kg=b.propellant_kg,
+            propellant_fraction=b.propellant_fraction,
+            mass_ratio=b.start_mass_kg / b.final_mass_kg,
+            exhaust_velocity_ms=b.exhaust_velocity_m_s,
+        ),
+        model=model_info(PROPELLANT_ASSUMPTIONS, notices),
     )

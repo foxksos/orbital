@@ -232,6 +232,22 @@ class Catalog:
         ).fetchall()
         return [GpRecord(**{f: row[f] for f in _RECORD_FIELDS}) for row in rows], int(total)
 
+    def columns(
+        self,
+        snapshot_id: int,
+        filters: Filters | None,
+        names: Sequence[str],
+        now: float | None = None,
+    ) -> list[sqlite3.Row]:
+        """Some columns of every element set that passes the filters (as ``query`` counts them)."""
+        unknown = set(names) - set(_RECORD_FIELDS)
+        if unknown:
+            raise ValueError(f"no such columns: {sorted(unknown)}")
+        where, params = self._where(snapshot_id, filters or Filters(), now or time.time())
+        return list(
+            self.conn.execute(f"SELECT {', '.join(names)} FROM gp_elements WHERE {where}", params)
+        )
+
     def element_set(
         self, norad_id: int, snapshot_id: int | None = None
     ) -> tuple[GpRecord, Snapshot] | None:

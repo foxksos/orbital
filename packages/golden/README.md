@@ -15,3 +15,13 @@ Each case says which implementation it checks (`implemented_by`):
 `aerospace-mcp` cases run now as the dependency upgrade gate; `orbital-core`
 cases (bi-elliptic, plane change, validity guards) get their implementation in
 milestone M1. Background and sources: `docs/SCIENCE.md` §4.
+
+`satellite_parity.json` is different in kind: it is generated *from the
+backend* (`services/api/scripts/derive_satellite_parity.py`), not derived
+independently. It holds an SGP4 ephemeris of the ISS exactly as
+`/v1/analysis/satellites/{norad}/ephemeris` serves it, and, between the
+samples, the exact SGP4 position and Astropy's WGS-84 coordinates. The 3D
+view's interpolation and Earth orientation must reproduce them within the
+file's tolerances (`apps/web/src/physics/teme.test.ts`); the Python suite
+fails if the committed file is stale (`tests/test_ephemeris.py`).
+Background: `docs/SCIENCE.md` §6.

@@ -9,6 +9,8 @@ export type GroupStatus = components["schemas"]["GroupStatus"];
 export type SnapshotInfo = components["schemas"]["SnapshotInfo"];
 export type Satellite = components["schemas"]["Satellite"];
 export type SatellitesResponse = components["schemas"]["SatellitesResponse"];
+export type StatisticsResponse = components["schemas"]["StatisticsResponse"];
+export type HistogramOut = components["schemas"]["HistogramOut"];
 
 export type SortKey = "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
 export type Regime = "" | "LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown";
@@ -78,9 +80,10 @@ export function exportHref(view: CatalogView): string {
   return `/api/v1/data/satellites.csv?${params.toString()}`;
 }
 
-export function useGroups() {
+export function useGroups(enabled = true) {
   return useQuery({
     queryKey: ["catalog", "groups"],
+    enabled,
     // When the next download is allowed moves on with the clock.
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -101,6 +104,21 @@ export function useSatellites(view: CatalogView, pageSize: number, offset: numbe
         params: { query: { ...queryOf(view), limit: pageSize, offset } },
       });
       if (!data) throw new CatalogError(message(error, "The catalog could not be read."));
+      return data;
+    },
+  });
+}
+
+/** Population statistics of the same view the table shows (its order does not matter). */
+export function useStatistics(view: CatalogView, enabled: boolean) {
+  const query = queryOf(view);
+  return useQuery({
+    queryKey: ["catalog", "statistics", view.group, view.filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await createApiClient().GET("/v1/data/statistics", { params: { query } });
+      if (!data) throw new CatalogError(message(error, "The statistics could not be computed."));
       return data;
     },
   });
