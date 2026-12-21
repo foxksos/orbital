@@ -2,8 +2,27 @@
 
 import { type ReactNode, useState } from "react";
 import styles from "./Charts.module.css";
+import { figureHref } from "./figure";
 
-/** A chart card: title, caption, the chart, and its table view (the accessible twin). */
+/** Download links for the chart as a report figure, drawn by the API (SVG and PNG). */
+export function FigureLinks({ href, title }: { href: string; title: string }) {
+  return (
+    <span className={styles.figureLinks} role="group" aria-label={`${title} as a figure`}>
+      <span className={styles.figureLabel} aria-hidden="true">
+        Figure
+      </span>
+      <a href={figureHref(href, "svg")} download title="Vector figure for reports, drawn by the API">
+        SVG
+      </a>
+      <a href={figureHref(href, "png")} download title="Image at 200 dpi, drawn by the API">
+        PNG
+      </a>
+    </span>
+  );
+}
+
+/** A chart card: title, caption, the chart, its table view (the accessible twin) and, when it
+ * has one, its figure for reports. */
 export function ChartFrame({
   title,
   caption,
@@ -12,6 +31,7 @@ export function ChartFrame({
   children,
   busy = false,
   actions,
+  figure,
   testId,
 }: {
   title: string;
@@ -22,6 +42,8 @@ export function ChartFrame({
   busy?: boolean;
   /** Controls beside the table toggle (a scope or scale switch). */
   actions?: ReactNode;
+  /** The chart's figure endpoint with its query (`/api/v1/…/figure?…`), without a format. */
+  figure?: string;
   testId?: string;
 }) {
   const [showTable, setShowTable] = useState(false);
@@ -31,6 +53,7 @@ export function ChartFrame({
         <span className={styles.title}>{title}</span>
         {caption && <span className={styles.caption}>{caption}</span>}
         {actions}
+        {figure && <FigureLinks href={figure} title={title} />}
         <button
           type="button"
           className={styles.tableToggle}

@@ -277,7 +277,10 @@ This is the accuracy SGP4 claims: about a kilometre near the epoch, growing
 along the track as drag acts differently from the element set's mean drag
 term. Some of the late growth is the NASA file's own prediction error (it
 is a forecast, too). `orbital analysis validate-iss` repeats the
-comparison with the newest data, and a test keeps a real excerpt of both.
+comparison with the newest data, and a test keeps a real excerpt of both;
+`--figure` draws it, one panel per direction on its own scale: the in-track
+difference grows a hundred times larger than the others, and the radial and
+cross-track ones swing once an orbit, growing to about ±3 km in two weeks.
 
 ### 6.2 Real satellites in the 3D view
 
@@ -339,6 +342,14 @@ element sets of a snapshot that pass the table's filters:
 An object outside a histogram's bins is counted apart (below, above, no
 value), never dropped, so every view adds up to the table's total.
 
+**Inclination against mean altitude** (`GET /v1/data/scatter`): every
+object of the same filtered view with a mean orbit, one dot each, and the
+most crowded cells of the same bins (25 km × 2° for low orbits; ten
+altitude bins a decade × 2° for all), counted from unrounded values. On the
+snapshot below, the most crowded low cell is 450–475 km at 52–54° (3,769
+objects), then 475–500 km at 42–44° (3,153) and 450–475 km at 96–98°
+(1,631, sun-synchronous).
+
 **Exit check (2026-12-21).** On the real active-satellites snapshot
 (16,954 objects, downloaded 2026-12-20), nine views (all; each regime; a
 name search; inclination 96–100°; mean altitude 19,000–24,000 km;
@@ -372,7 +383,11 @@ p = a(1 − e²) and k = n J2 (R⊕/p)²:
   measured), and its drift (Ω̇ − Ω̇☉)/15 h a day.
 
 Beside them, SGP4's own secular rates (`nodedot`, `argpdot`), which add J2²
-and J4 terms. For deep-space orbits (periods of 225 min or more) SGP4 also
+and J4 terms. The same closed form at the orbit's mean a and e for every
+inclination from 0° to 180° (1° apart) is drawn beside the table: the node
+curve meets the Sun's rate at the sun-synchronous inclination, and the
+perigee curve crosses zero at the critical ones (tests interpolate the
+served curves to both, within 0.01 and 0.02 °/day). For deep-space orbits (periods of 225 min or more) SGP4 also
 applies the Sun and Moon, which neither rate includes.
 
 | Check | Result | Reference |

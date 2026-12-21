@@ -21,7 +21,8 @@ from orbital.api.sources import Database
 from orbital.catalog.gp import REGIMES, GpRecord
 from orbital.catalog.groups import GROUPS
 from orbital.catalog.refresh import CHECK_EVERY_S, next_download_at, refresh_group
-from orbital.catalog.statistics import STALE_DAYS, Histogram, population
+from orbital.catalog.statistics import STALE_DAYS, Histogram, population, scatter
+from orbital.catalog.statistics import Cell as StatCell
 from orbital.catalog.store import Catalog, CatalogError, Filters, Snapshot, SortKey, to_csv
 from orbital.ingest import IngestError
 
@@ -144,6 +145,31 @@ class StatisticsResponse(BaseModel):
     inclination: HistogramOut
     median_altitude_km: float | None
     stale: int = Field(description=f"Element sets older than {STALE_DAYS:g} days now.")
+    model: str
+
+
+class Cell(BaseModel):
+    altitude_min_km: float
+    altitude_max_km: float
+    inclination_min_deg: float
+    inclination_max_deg: float
+    count: int
+
+
+class ScatterResponse(BaseModel):
+    snapshot: SnapshotInfo
+    total: int = Field(description="Objects that pass the filters, as the table counts them.")
+    unknown: int = Field(description="Objects without a mean orbit: counted, not plotted.")
+    norad_id: list[int] = Field(description="The plotted objects, by NORAD number.")
+    object_name: list[str]
+    inclination_deg: list[float]
+    mean_altitude_km: list[float] = Field(description="(perigee + apogee) / 2, as the histograms.")
+    densest_low: list[Cell] = Field(
+        description="The most crowded 25-km x 2° cells of low orbits (100–2,000 km), most first."
+    )
+    densest_all: list[Cell] = Field(
+        description="The most crowded cells of every orbit: ten altitude bins a decade x 2°."
+    )
     model: str
 
 
@@ -460,6 +486,40 @@ def catalog_statistics(request: Request, conn: Database, query: CatalogQuery) ->
         inclination=_histogram(p.inclination, "inclination", "deg", "linear"),
         median_altitude_km=p.median_altitude_km,
         stale=p.stale,
+        model=f"{ALTITUDE_NOTE} {MODEL_NOTE}",
+    )
+
+
+def _cell(c: StatCell) -> Cell:
+    return Cell(
+        altitude_min_km=c.altitude_min_km,
+        altitude_max_km=c.altitude_max_km,
+        inclination_min_deg=c.inclination_min_deg,
+        inclination_max_deg=c.inclination_max_deg,
+        count=c.count,
+    )
+
+
+@router.get(
+    "/scatter",
+    operation_id="catalogScatter",
+    summary="Inclination and mean altitude of every filtered element set, and where they crowd",
+    response_model=ScatterResponse,
+)
+def catalog_scatter(request: Request, conn: Database, query: CatalogQuery) -> ScatterResponse:
+    catalog = _catalog(request, conn)
+    snapshot = _snapshot_for(catalog, query.group, query.snapshot)
+    s = scatter(catalog, snapshot.id, query.filters, now=time.time())
+    return ScatterResponse(
+        snapshot=_info(snapshot),
+        total=s.total,
+        unknown=s.unknown,
+        norad_id=list(s.norad_id),
+        object_name=list(s.object_name),
+        inclination_deg=list(s.inclination_deg),
+        mean_altitude_km=list(s.mean_altitude_km),
+        densest_low=[_cell(c) for c in s.densest_low],
+        densest_all=[_cell(c) for c in s.densest_all],
         model=f"{ALTITUDE_NOTE} {MODEL_NOTE}",
     )
 

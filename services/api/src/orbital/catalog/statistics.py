@@ -1,4 +1,5 @@
-"""Population statistics of a catalog snapshot: how many objects, how high, how inclined.
+"""Population statistics of a catalog snapshot: how many objects, how high, how inclined,
+and each object's place on the altitude-inclination plane.
 
 The counts come from the same rows as the catalog table, with the same
 filters, so every histogram adds up to the table's total: an object whose
@@ -101,4 +102,104 @@ def population(
         inclination=histogram([row["inclination_deg"] for row in rows], INCLINATION_EDGES),
         stale=sum(1 for row in rows if at - row["epoch_unix"] > STALE_DAYS * 86_400),
         median_altitude_km=stats.median(known) if known else None,
+    )
+
+
+#: How many of the most crowded cells a scatter lists.
+DENSEST: Final = 12
+
+
+@dataclass(frozen=True)
+class Cell:
+    """A cell of the altitude-inclination plane and the objects in it."""
+
+    altitude_min_km: float
+    altitude_max_km: float
+    inclination_min_deg: float
+    inclination_max_deg: float
+    count: int
+
+
+@dataclass(frozen=True)
+class Scatter:
+    """Every object with a mean orbit, by NORAD number, and where they crowd."""
+
+    total: int  # objects that pass the filters
+    norad_id: tuple[int, ...]
+    object_name: tuple[str, ...]
+    inclination_deg: tuple[float, ...]
+    mean_altitude_km: tuple[float, ...]
+    densest_low: tuple[Cell, ...]  # 25-km x 2-degree cells of 100-2,000 km
+    densest_all: tuple[Cell, ...]  # ten altitude bins per decade x 2 degrees
+
+    @property
+    def unknown(self) -> int:
+        """Objects without a mean orbit, so without a place on the plane."""
+        return self.total - len(self.norad_id)
+
+
+def densest(
+    altitudes: np.ndarray,
+    inclinations: np.ndarray,
+    altitude_edges: Sequence[float],
+    limit: int = DENSEST,
+) -> tuple[Cell, ...]:
+    """The most crowded cells, most crowded first (ties: lower, then less inclined)."""
+    counts, _, _ = np.histogram2d(
+        altitudes, inclinations, bins=[np.asarray(altitude_edges), np.asarray(INCLINATION_EDGES)]
+    )
+    flat = counts.ravel()
+    order = np.argsort(-flat, kind="stable")
+    cells: list[Cell] = []
+    width = len(INCLINATION_EDGES) - 1
+    for index in order[:limit]:
+        n = int(flat[index])
+        if n == 0:
+            break
+        a, i = divmod(int(index), width)
+        cells.append(
+            Cell(
+                altitude_min_km=float(altitude_edges[a]),
+                altitude_max_km=float(altitude_edges[a + 1]),
+                inclination_min_deg=float(INCLINATION_EDGES[i]),
+                inclination_max_deg=float(INCLINATION_EDGES[i + 1]),
+                count=n,
+            )
+        )
+    return tuple(cells)
+
+
+def scatter(
+    catalog: Catalog, snapshot_id: int, filters: Filters | None = None, now: float | None = None
+) -> Scatter:
+    """Inclination and mean altitude of every element set that passes the filters."""
+    rows = catalog.columns(
+        snapshot_id,
+        filters,
+        ("norad_id", "object_name", "perigee_km", "apogee_km", "inclination_deg"),
+        now=now if now is not None else time.time(),
+    )
+    placed = sorted(
+        (
+            (
+                int(r["norad_id"]),
+                str(r["object_name"]),
+                float(r["inclination_deg"]),
+                (r["perigee_km"] + r["apogee_km"]) / 2,
+            )
+            for r in rows
+            if r["perigee_km"] is not None and r["apogee_km"] is not None
+        ),
+        key=lambda p: p[0],
+    )
+    inclinations = np.array([p[2] for p in placed], dtype=np.float64)
+    altitudes = np.array([p[3] for p in placed], dtype=np.float64)
+    return Scatter(
+        total=len(rows),
+        norad_id=tuple(p[0] for p in placed),
+        object_name=tuple(p[1] for p in placed),
+        inclination_deg=tuple(round(float(v), 3) for v in inclinations),
+        mean_altitude_km=tuple(round(float(v), 1) for v in altitudes),
+        densest_low=densest(altitudes, inclinations, ALTITUDE_LOW_EDGES),
+        densest_all=densest(altitudes, inclinations, ALTITUDE_LOG_EDGES),
     )

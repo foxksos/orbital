@@ -13,7 +13,7 @@ import httpx
 from fastapi import FastAPI
 
 from orbital import __version__
-from orbital.api import analysis, catalog, errors, health, library, sources, v1
+from orbital.api import analysis, catalog, errors, figures, health, library, sources, v1
 from orbital.catalog.refresh import Refresher
 from orbital.dependencies import native_core_ok
 from orbital.storage import data_dir as configured_data_dir
@@ -82,6 +82,7 @@ def create_app(
     app.include_router(library.router)
     app.include_router(catalog.router)
     app.include_router(analysis.router)
+    app.include_router(figures.router)
     errors.install(app)
     return app
 

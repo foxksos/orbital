@@ -2,7 +2,7 @@
 
 orbital analysis where NORAD_ID                        # position now (or --at TIME)
 orbital analysis passes NORAD_ID --lat L --lon L      # passes over a ground station
-orbital analysis validate-iss                          # SGP4 against NASA's ISS ephemeris
+orbital analysis validate-iss [--figure F.svg]        # SGP4 against NASA's ISS ephemeris
 
 The element set is the newest one in the catalog for that satellite: run
 ``orbital data refresh GROUP`` first.
@@ -14,13 +14,14 @@ import argparse
 import sqlite3
 import sys
 from pathlib import Path
+from typing import cast
 
 import httpx
 import numpy as np
 from astropy.time import Time
 
 from orbital.analysis import frames
-from orbital.analysis.oem import OemError, parse_oem
+from orbital.analysis.oem import Oem, OemError, parse_oem
 from orbital.analysis.passes import MAX_PASS_DAYS, find_passes
 from orbital.analysis.propagation import (
     PropagationError,
@@ -29,8 +30,9 @@ from orbital.analysis.propagation import (
     propagate,
     satrec,
 )
-from orbital.analysis.validation import compare
-from orbital.catalog.store import Catalog
+from orbital.analysis.validation import Comparison, compare
+from orbital.catalog.gp import GpRecord
+from orbital.catalog.store import Catalog, Snapshot
 from orbital.ingest import Downloader, FetchFailed, Refused
 
 ISS_NORAD_ID = 25544
@@ -53,7 +55,12 @@ def add_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     passes.add_argument("--height", type=float, default=0.0, help="metres above the ellipsoid")
     passes.add_argument("--days", type=float, default=2.0)
     passes.add_argument("--min-elevation", type=float, default=10.0)
-    analysis.add_parser("validate-iss", help="SGP4 against NASA's ISS ephemeris")
+    validate = analysis.add_parser("validate-iss", help="SGP4 against NASA's ISS ephemeris")
+    validate.add_argument(
+        "--figure",
+        type=Path,
+        help="also draw the comparison to this file (.svg or .png)",
+    )
 
 
 def run(
@@ -110,6 +117,9 @@ def run(
         return 4
 
     # validate-iss
+    if args.figure is not None and args.figure.suffix.lower() not in (".svg", ".png"):
+        print(f"cannot draw {args.figure.name}: the figure is .svg or .png", file=sys.stderr)
+        return 2
     with Downloader(conn, directory, transport=transport) as downloader:
         try:
             result = downloader.fetch("nasa-iss", ISS_OEM_URL)
@@ -142,4 +152,24 @@ def run(
             f"{rms(comparison.radial_km):8.2f} {rms(comparison.in_track_km):9.2f} "
             f"{rms(comparison.cross_track_km):6.2f}"
         )
+    if args.figure is not None:
+        return _figure(args.figure, comparison, record, snapshot, oem, result.fetch_id)
+    return 0
+
+
+def _figure(
+    path: Path, comparison: Comparison, record: GpRecord, snapshot: Snapshot, oem: Oem, fetch: int
+) -> int:
+    fmt = path.suffix.lower().lstrip(".")
+    from orbital.figures import canvas
+    from orbital.figures.validation import iss_check
+
+    source = (
+        f"{record.object_name} (NORAD {record.norad_id}): element set of {record.epoch[:16]} UTC "
+        f"from CelesTrak group “{snapshot.group_name}”, snapshot {snapshot.id} (download "
+        f"#{snapshot.fetch_id}). NASA's ISS ephemeris (OEM) created {oem.creation_date} by "
+        f"{oem.originator} (download #{fetch}). SGP4 in GCRS via Astropy. Drawn by ORBITAL."
+    )
+    path.write_bytes(canvas.render(iss_check(comparison, source), cast(canvas.Format, fmt)))
+    print(f"figure: {path}")
     return 0

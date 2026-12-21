@@ -1,0 +1,19 @@
+{
+  "description": "Categorical slots 1-3 of the validated data-viz palette, in both steps: dark for the app's panels (apps/web/src/styles/tokens.ts), light for report figures on white (services/api/src/orbital/figures/style.py). Both test suites check their colors against this file. See docs/adr/0012.",
+  "categorical": [
+    { "slot": 1, "hue": "blue", "light": "#257de0", "dark": "#338ced" },
+    { "slot": 2, "hue": "orange", "light": "#f47230", "dark": "#e76624" },
+    { "slot": 3, "hue": "aqua", "light": "#00b894", "dark": "#00a888" }
+  ],
+  "light_chrome": {
+    "surface": "#ffffff",
+    "ink_primary": "#191919",
+    "ink_secondary": "#666666",
+    "gridline": "#e7e7e7",
+    "axis": "#c2c2c2"
+  },
+  "checks": {
+    "light": "All pairs on #ffffff: colour-blind separation ΔE 12.6 at worst, normal vision 23.0; slots 2 and 3 are under 3:1 contrast (2.88, 2.54), so figures label those marks directly.",
+    "dark": "All pairs on the app's panel #121a24: colour-blind separation ΔE 12.8 at worst, normal vision 19.4; all three at least 3:1."
+  }
+}

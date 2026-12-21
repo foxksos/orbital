@@ -51,6 +51,8 @@ export interface HistogramChartProps {
   /** Counted apart, for the table: [label, count]. */
   outside?: [string, number][];
   actions?: ReactNode;
+  /** The chart's figure endpoint and query (docs/adr/0012). */
+  figure?: string;
   busy?: boolean;
   testId?: string;
 }
@@ -70,6 +72,7 @@ export function HistogramChart({
   total,
   outside = [],
   actions,
+  figure,
   busy,
   testId,
 }: HistogramChartProps) {
@@ -126,7 +129,7 @@ export function HistogramChart({
   );
 
   return (
-    <ChartFrame title={title} caption={caption} table={table} busy={busy} actions={actions} testId={testId}>
+    <ChartFrame title={title} caption={caption} table={table} busy={busy} actions={actions} figure={figure} testId={testId}>
       <div ref={box} className={styles.plot}>
         <svg
           width={width}

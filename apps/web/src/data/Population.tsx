@@ -7,9 +7,10 @@ import { HistogramChart } from "@/charts/HistogramChart";
 import { axisFormatter, linearScale } from "@/charts/scales";
 import { useWidth } from "@/charts/useWidth";
 import { color } from "@/styles/tokens";
-import { type CatalogView, type StatisticsResponse, useStatistics } from "./catalogApi";
+import { type CatalogView, type StatisticsResponse, statisticsFigure, useStatistics } from "./catalogApi";
 import styles from "./Catalog.module.css";
 import { formatNumber } from "./format";
+import { PopulationScatter } from "./PopulationScatter";
 
 type RegimeCount = StatisticsResponse["regimes"][number];
 
@@ -27,7 +28,17 @@ function hbarPath(x0: number, x1: number, y: number, h: number, r = 4): string {
 const percent = (n: number, total: number) => (total ? `${((100 * n) / total).toFixed(1)}%` : "–");
 
 /** Objects per orbital regime: one bar each, counts written beside them. */
-export function RegimeBars({ regimes, total, busy }: { regimes: RegimeCount[]; total: number; busy?: boolean }) {
+export function RegimeBars({
+  regimes,
+  total,
+  busy,
+  figure,
+}: {
+  regimes: RegimeCount[];
+  total: number;
+  busy?: boolean;
+  figure?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box, 360);
   const [index, setIndex] = useState<number | null>(null);
@@ -59,7 +70,14 @@ export function RegimeBars({ regimes, total, busy }: { regimes: RegimeCount[]; t
   );
 
   return (
-    <ChartFrame title="Orbital regimes" caption="From each element set's mean orbit" table={table} busy={busy} testId="regime-chart">
+    <ChartFrame
+      title="Orbital regimes"
+      caption="From each element set's mean orbit"
+      table={table}
+      busy={busy}
+      figure={figure}
+      testId="regime-chart"
+    >
       <div ref={box} className={chartStyles.plot}>
         <svg
           width={width}
@@ -117,6 +135,20 @@ const LOG_TICKS = [100, 1_000, 10_000, 100_000, 1_000_000];
 /** "100", "1K", "10K", "100K", "1M". */
 const compactKm = axisFormatter(LOG_TICKS);
 
+/** One switch for both charts that have an altitude axis, so they always show the same range. */
+function ScopeSwitch({ scope, onScope }: { scope: "low" | "all"; onScope: (scope: "low" | "all") => void }) {
+  return (
+    <span className={styles.scope} role="group" aria-label="Altitude range">
+      <button type="button" aria-pressed={scope === "low"} onClick={() => onScope("low")}>
+        Low orbits
+      </button>
+      <button type="button" aria-pressed={scope === "all"} onClick={() => onScope("all")}>
+        All
+      </button>
+    </span>
+  );
+}
+
 /** The filtered population: regimes, mean altitude and inclination, with what falls outside. */
 export function Population({ view, enabled }: { view: CatalogView; enabled: boolean }) {
   const stats = useStatistics(view, enabled);
@@ -140,7 +172,7 @@ export function Population({ view, enabled }: { view: CatalogView; enabled: bool
         {formatNumber(data.stale)} element sets older than 3 days
       </p>
       <div className={styles.charts}>
-        <RegimeBars regimes={data.regimes} total={data.total} busy={busy} />
+        <RegimeBars regimes={data.regimes} total={data.total} busy={busy} figure={statisticsFigure(view, "regimes")} />
         <HistogramChart
           title="Inclination"
           caption="2° bins: 0° equatorial and prograde, 90° polar, beyond 90° retrograde"
@@ -153,6 +185,7 @@ export function Population({ view, enabled }: { view: CatalogView; enabled: bool
           formatBin={(a, b) => `${a}–${b}°`}
           total={data.total}
           busy={busy}
+          figure={statisticsFigure(view, "inclination")}
           testId="inclination-chart"
         />
       </div>
@@ -178,18 +211,11 @@ export function Population({ view, enabled }: { view: CatalogView; enabled: bool
           ["No mean orbit", altitude.unknown],
         ]}
         busy={busy}
+        figure={statisticsFigure(view, "altitude", scope)}
         testId="altitude-chart"
-        actions={
-          <span className={styles.scope} role="group" aria-label="Altitude range">
-            <button type="button" aria-pressed={scope === "low"} onClick={() => setScope("low")}>
-              Low orbits
-            </button>
-            <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>
-              All
-            </button>
-          </span>
-        }
+        actions={<ScopeSwitch scope={scope} onScope={setScope} />}
       />
+      <PopulationScatter view={view} scope={scope} actions={<ScopeSwitch scope={scope} onScope={setScope} />} />
       <p className={styles.meta}>{data.model}</p>
     </div>
   );

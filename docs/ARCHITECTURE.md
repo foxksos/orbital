@@ -183,7 +183,7 @@ graph LR
 | Framework | Next.js (App Router) + TypeScript (strict) | As proposed. The workbench is client-heavy, so the 3D route is a client component. |
 | 3D | three.js via **React Three Fiber**, with three.js's own add-ons for camera controls and wide lines | Declarative scene graph that matches React state. drei was left out: its dependency tree is large and the viewer needs only two add-ons ([ADR 0004](adr/0004-3d-stack.md)). |
 | State | Zustand (scene and time state), TanStack Query (server data) | The time slider updates 60×/s without re-rendering the whole tree. |
-| Charts | Hand-built SVG components (`src/charts/`): the trade-off charts are static, so no chart library is needed. uPlot stays an option if real-time series arrive (M5) | Thin marks, dashed reference lines labeled with name and value, text in text colors only, a palette checked for color-vision deficiency, a table view per chart and keyboard-reachable tooltips. |
+| Charts | Hand-built SVG components (`src/charts/`), and canvas for thousands of dots (the R4 scatter); report figures come from the API (Matplotlib, §4.5), so no chart library is needed in the browser ([ADR 0012](adr/0012-research-visualizations.md)) | Thin marks, dashed reference lines labeled with name and value, text in text colors only, a palette checked for color-vision deficiency, a table view per chart and keyboard-reachable tooltips. |
 | Types | `openapi-typescript`, generated from FastAPI's OpenAPI | Keeps the contract in sync. |
 | Earth imagery | NASA Blue Marble / Black Marble textures | Public domain. |
 | Fonts | IBM Plex Sans + IBM Plex Mono, self-hosted via `@fontsource` (tabular figures for numbers) | OFL license, an engineering feel, and aligned digits in readouts. |
@@ -508,6 +508,47 @@ turns, checked against the atmosphere).
 selected strategy's burns and the spacecraft in the scenario (mass, whether
 it is the start or the delivered mass, Isp), which the URL carries with the
 orbits.
+
+### 4.5 Research visualizations (R4)
+
+Decided in [ADR 0012](adr/0012-research-visualizations.md).
+
+**Charts in the browser.** `apps/web/src/charts` holds ORBITAL's own chart
+components: `HistogramChart`, `LineChart` (a numeric or UTC time axis, a
+crosshair that snaps to the nearest x, arrow keys, reference lines, marked
+points, stems) and `ScatterChart` (dots on a canvas under an SVG of axes and
+the pointer's ring; the nearest dot within 12 px is read from a grid of
+buckets, so 17,000 dots stay responsive). Each sits in a `ChartFrame` with
+its table view and, where it has one, its **Figure** links (SVG, PNG). The
+satellite page adds the height over time, the passes and the J2 rates
+across inclinations; the Population view adds the scatter, which reads
+`GET /v1/data/scatter` (every object of the filtered view, by NORAD number,
+and its most crowded cells).
+
+**Figures from the API.** `orbital.figures` draws with Matplotlib's object
+API (no pyplot): `style` (the palette's light steps, checked against
+`packages/golden/palette.json`), `canvas` (a page of title, subtitle,
+plot or stacked panels and a source line, laid out in inches; `render`
+writes SVG with a fixed hash salt and no date, or PNG at 200 dpi without
+the Software tag), `marks` (bars rounded at the data end in display space,
+ringed dots, dashed reference lines, the UTC axis), and one module per
+subject: `population`, `satellite`, `validation`. `orbital.api.figures`
+gives each charted endpoint a sibling `…/figure` with the same parameters
+plus `format` (and `chart` where one endpoint feeds several charts); it
+calls the data endpoint's own function and draws its result, one figure at
+a time under a lock (Matplotlib shares fonts between figures). The ground
+track's land is Natural Earth's 1:110m set, bundled in
+`orbital/figures/data`. `orbital analysis validate-iss --figure FILE` draws
+the ISS check from the command line.
+
+| Figure endpoint | Draws | Same parameters as |
+|---|---|---|
+| `/v1/data/statistics/figure?chart=regimes\|inclination\|altitude&scope=` | the population charts | `/v1/data/statistics` |
+| `/v1/data/scatter/figure?scope=` | inclination against mean altitude | `/v1/data/scatter` |
+| `…/satellites/{norad}/track/figure?chart=map\|height&now=&station_lat=&station_lon=` | the ground track, the height over time | `…/track` |
+| `…/satellites/{norad}/passes/figure` | the passes' highest elevations | `…/passes` |
+| `…/satellites/{norad}/drift/figure` | J2's rates against inclination | `…/drift` |
+| `…/satellites/{norad}/transfer/figure` | Δv against flight time | `…/transfer` |
 
 ---
 

@@ -41,7 +41,17 @@ function arcText(p: LambertPoint): string {
 }
 
 /** Total Δv against time of flight, the least marked; arcs into the atmosphere dashed. */
-export function TransferChart({ points, best, busy }: { points: LambertPoint[]; best: LambertPoint | null; busy?: boolean }) {
+export function TransferChart({
+  points,
+  best,
+  busy,
+  figure,
+}: {
+  points: LambertPoint[];
+  best: LambertPoint | null;
+  busy?: boolean;
+  figure?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const [index, setIndex] = useState<number | null>(null);
@@ -105,6 +115,7 @@ export function TransferChart({ points, best, busy }: { points: LambertPoint[]; 
       caption="Both burns, leaving now; log scale"
       table={table}
       busy={busy}
+      figure={figure}
       testId="transfer-chart"
       legend={
         <>

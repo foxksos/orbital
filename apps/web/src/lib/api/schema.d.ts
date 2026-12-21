@@ -488,6 +488,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/data/scatter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inclination and mean altitude of every filtered element set, and where they crowd */
+        get: operations["catalogScatter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/data/snapshots": {
         parameters: {
             query?: never;
@@ -599,6 +616,108 @@ export interface paths {
         };
         /** Δv to reach another satellite, by Lambert's problem, over a range of flight times */
         get: operations["satelliteTransfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/statistics/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A population chart as a figure: regimes, inclination or mean altitude */
+        get: operations["catalogStatisticsFigure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/data/scatter/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inclination against mean altitude as a figure */
+        get: operations["catalogScatterFigure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/track/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The ground track as a figure: on a map, or its height over time */
+        get: operations["satelliteTrackFigure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/passes/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Passes over a ground station as a figure: the highest elevation of each */
+        get: operations["satellitePassesFigure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/drift/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** J2's rates against inclination as a figure, this orbit marked */
+        get: operations["satelliteDriftFigure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/analysis/satellites/{norad_id}/transfer/figure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Δv to reach another satellite against flight time, as a figure */
+        get: operations["satelliteTransferFigure"];
         put?: never;
         post?: never;
         delete?: never;
@@ -778,6 +897,19 @@ export interface components {
             /** Mass After Kg */
             mass_after_kg: number;
         };
+        /** Cell */
+        Cell: {
+            /** Altitude Min Km */
+            altitude_min_km: number;
+            /** Altitude Max Km */
+            altitude_max_km: number;
+            /** Inclination Min Deg */
+            inclination_min_deg: number;
+            /** Inclination Max Deg */
+            inclination_max_deg: number;
+            /** Count */
+            count: number;
+        };
         /** CentralBody */
         CentralBody: {
             /**
@@ -882,6 +1014,8 @@ export interface components {
             /** @description SGP4's own secular rates (J2, J2 squared and J4). */
             sgp4: components["schemas"]["Sgp4Rates"];
             sun: components["schemas"]["SunRelation"];
+            /** @description First-order J2 rates at this mean semi-major axis and eccentricity for every inclination: where the orbit sits among its neighbours. */
+            curves: components["schemas"]["RateCurves"];
             /**
              * Critical Inclination Deg
              * @description Where the perigee stands still: 63.43° (prograde) or 116.57° (retrograde).
@@ -1832,6 +1966,21 @@ export interface components {
              */
             exhaust_velocity_ms: number;
         };
+        /**
+         * RateCurves
+         * @description J2's rates at this orbit's size and shape, across inclinations.
+         */
+        RateCurves: {
+            /**
+             * Inclination Deg
+             * @description 0° to 180°, 1° apart.
+             */
+            inclination_deg: number[];
+            /** Raan Deg Per Day */
+            raan_deg_per_day: number[];
+            /** Arg Perigee Deg Per Day */
+            arg_perigee_deg_per_day: number[];
+        };
         /** ReferenceOrbits */
         ReferenceOrbits: {
             /**
@@ -1935,6 +2084,46 @@ export interface components {
             regimes: {
                 [key: string]: number;
             };
+            /** Model */
+            model: string;
+        };
+        /** ScatterResponse */
+        ScatterResponse: {
+            snapshot: components["schemas"]["SnapshotInfo"];
+            /**
+             * Total
+             * @description Objects that pass the filters, as the table counts them.
+             */
+            total: number;
+            /**
+             * Unknown
+             * @description Objects without a mean orbit: counted, not plotted.
+             */
+            unknown: number;
+            /**
+             * Norad Id
+             * @description The plotted objects, by NORAD number.
+             */
+            norad_id: number[];
+            /** Object Name */
+            object_name: string[];
+            /** Inclination Deg */
+            inclination_deg: number[];
+            /**
+             * Mean Altitude Km
+             * @description (perigee + apogee) / 2, as the histograms.
+             */
+            mean_altitude_km: number[];
+            /**
+             * Densest Low
+             * @description The most crowded 25-km x 2° cells of low orbits (100–2,000 km), most first.
+             */
+            densest_low: components["schemas"]["Cell"][];
+            /**
+             * Densest All
+             * @description The most crowded cells of every orbit: ten altitude bins a decade x 2°.
+             */
+            densest_all: components["schemas"]["Cell"][];
             /** Model */
             model: string;
         };
@@ -3359,6 +3548,52 @@ export interface operations {
             };
         };
     };
+    catalogScatter: {
+        parameters: {
+            query?: {
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScatterResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listSnapshots: {
         parameters: {
             query?: {
@@ -3614,6 +3849,284 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LambertResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogStatisticsFigure: {
+        parameters: {
+            query: {
+                chart: "regimes" | "inclination" | "altitude";
+                /** @description Altitude range: low orbits (100–2,000 km, linear) or all (log scale). */
+                scope?: "low" | "all";
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogScatterFigure: {
+        parameters: {
+            query?: {
+                /** @description Altitude range: low orbits (100–2,000 km, linear) or all (log scale). */
+                scope?: "low" | "all";
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+                /** @description CelesTrak group. */
+                group?: string | null;
+                /** @description A snapshot id (default: the newest). */
+                snapshot?: number | null;
+                regime?: ("LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown") | null;
+                inclination_min?: number | null;
+                inclination_max?: number | null;
+                /** @description Mean perigee at least this. */
+                altitude_min_km?: number | null;
+                /** @description Mean apogee at most this. */
+                altitude_max_km?: number | null;
+                max_age_days?: number | null;
+                /** @description Name, NORAD id or COSPAR id. */
+                q?: string | null;
+                sort?: "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteTrackFigure: {
+        parameters: {
+            query?: {
+                chart?: "map" | "height";
+                /** @description UTC (default: now). */
+                start?: string | null;
+                minutes?: number;
+                step_s?: number;
+                /** @description Mark the satellite here and fade the track before it, as the app. */
+                now?: string | null;
+                station_lat?: number | null;
+                station_lon?: number | null;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satellitePassesFigure: {
+        parameters: {
+            query: {
+                /** @description Degrees, north positive. */
+                lat: number;
+                /** @description Degrees, east positive. */
+                lon: number;
+                height_m?: number;
+                min_elevation?: number;
+                days?: number;
+                /** @description UTC (default: now). */
+                start?: string | null;
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteDriftFigure: {
+        parameters: {
+            query?: {
+                /** @description A snapshot id (default: the newest holding this satellite). */
+                snapshot?: number | null;
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    satelliteTransferFigure: {
+        parameters: {
+            query: {
+                /** @description The target's NORAD number. */
+                to: number;
+                /** @description UTC (default: now). */
+                depart?: string | null;
+                tof_min_s?: number | null;
+                tof_max_s?: number | null;
+                steps?: number;
+                /** @description svg (vector, for reports) or png (200 dpi). */
+                format?: "svg" | "png";
+            };
+            header?: never;
+            path: {
+                /** @description NORAD catalog number. */
+                norad_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figure, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": unknown;
+                    "image/png": unknown;
                 };
             };
             /** @description Validation Error */

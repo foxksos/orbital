@@ -25,3 +25,9 @@ view's interpolation and Earth orientation must reproduce them within the
 file's tolerances (`apps/web/src/physics/teme.test.ts`); the Python suite
 fails if the committed file is stale (`tests/test_ephemeris.py`).
 Background: `docs/SCIENCE.md` §6.
+
+`palette.json` holds no physics: it is the validated data-viz palette's
+categorical slots in both steps, dark for the app (`apps/web/src/styles/tokens.ts`)
+and light for report figures (`services/api/src/orbital/figures/style.py`).
+Both suites check their colors against it (`apps/web/src/styles/tokens.test.ts`,
+`services/api/tests/test_figures.py`). Background: `docs/adr/0012`.

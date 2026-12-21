@@ -40,6 +40,12 @@ const MODEL = {
 };
 
 let calls: { path: string; params: URLSearchParams }[] = [];
+
+/** The figure link (SVG) of the chart with this test id, as a parsed URL. */
+function figureOf(testId: string): URL {
+  const href = within(screen.getByTestId(testId)).getByRole("link", { name: "SVG" }).getAttribute("href")!;
+  return new URL(href, "http://orbital.test");
+}
 let stateStatus = 200;
 let transferEmpty = false;
 
@@ -109,6 +115,11 @@ function stubApi() {
             sun_synchronous: false,
             mltan_hours: 0.88,
             mltan_drift_min_per_day: -23.77,
+          },
+          curves: {
+            inclination_deg: Array.from({ length: 181 }, (_, i) => i),
+            raan_deg_per_day: Array.from({ length: 181 }, (_, i) => -7.98 * Math.cos((i * Math.PI) / 180)),
+            arg_perigee_deg_per_day: Array.from({ length: 181 }, (_, i) => 3.99 * (5 * Math.cos((i * Math.PI) / 180) ** 2 - 1)),
           },
           critical_inclination_deg: 63.43,
           notes: ["Rates of mean elements."],
@@ -265,6 +276,22 @@ describe("SatelliteView", () => {
     const track = calls.find((c) => c.path.endsWith("/track"))!;
     expect(Number(track.params.get("minutes"))).toBeCloseTo(3 * 92.9, 5); // the last orbit and the next two
     expect(screen.getByTestId("model")).toHaveTextContent("astropy-iers-data");
+    // The map's figure is drawn for the same window, marked at the same moment.
+    const map = figureOf("ground-track-chart");
+    expect(map.pathname).toBe("/api/v1/analysis/satellites/25544/track/figure");
+    expect(map.searchParams.get("chart")).toBe("map");
+    expect(map.searchParams.get("start")).toBe(track.params.get("start"));
+    expect(map.searchParams.get("minutes")).toBe(track.params.get("minutes"));
+    expect(map.searchParams.get("step_s")).toBe(track.params.get("step_s"));
+    expect(map.searchParams.get("now")).toBe("2026-12-20T12:00:00Z");
+    expect(map.searchParams.get("format")).toBe("svg");
+    // Its height over time: a time series, with the extremes named and a table view.
+    const height = screen.getByTestId("height-chart");
+    expect(height).toHaveTextContent("lowest 420.0 km");
+    expect(height).toHaveTextContent("highest 421.0 km");
+    expect(figureOf("height-chart").searchParams.get("chart")).toBe("height");
+    fireEvent.click(within(height).getByRole("button", { name: "Table" }));
+    expect(within(height).getAllByRole("row")).toHaveLength(4);
   });
 
   it("shows how the orbit turns under J2, beside SGP4's own rates", async () => {
@@ -277,6 +304,14 @@ describe("SatelliteView", () => {
     expect(sun).toHaveTextContent("−23.8 min/day");
     expect(sun).toHaveTextContent("i = 97.09°");
     expect(screen.getByTestId("drift")).toHaveTextContent("through every hour in 61 days");
+    // The rates against inclination, this orbit and the sun-synchronous rate marked.
+    const chart = screen.getByTestId("drift-chart");
+    expect(chart).toHaveTextContent("this orbit, 51.63°");
+    expect(chart).toHaveTextContent("sun-synchronous, 0.9857 °/day");
+    expect(figureOf("drift-chart").pathname).toBe("/api/v1/analysis/satellites/25544/drift/figure");
+    fireEvent.click(within(chart).getByRole("button", { name: "Table" }));
+    expect(within(chart).getAllByRole("row")).toHaveLength(38); // every 5°, and the header
+    expect(within(chart).getByRole("row", { name: /^90°/ })).toHaveTextContent("90°0.0000 °/day−3.990 °/day");
   });
 
   it("finds the cheapest transfer to another satellite over a range of flight times", async () => {
@@ -306,6 +341,16 @@ describe("SatelliteView", () => {
     fireEvent.click(within(chart).getByRole("button", { name: "Table" }));
     expect(within(chart).getAllByRole("row")).toHaveLength(5);
     expect(within(chart).getByRole("row", { name: /40 km \(atmosphere\)/ })).toBeInTheDocument();
+    // Its figure asks the same question.
+    const figure = figureOf("transfer-chart");
+    expect(figure.pathname).toBe("/api/v1/analysis/satellites/25544/transfer/figure");
+    expect([...figure.searchParams.entries()]).toEqual([
+      ["to", "48274"],
+      ["depart", "2026-12-20T12:00:00.000Z"],
+      ["tof_min_s", "1800"],
+      ["tof_max_s", "9000"],
+      ["format", "svg"],
+    ]);
   });
 
   it("asks again when Compute is pressed again, leaving at that moment", async () => {
@@ -349,6 +394,17 @@ describe("SatelliteView", () => {
     expect(within(table).getByText("4.2 days")).toHaveAttribute("data-stale");
     expect(JSON.parse(window.localStorage.getItem("orbital.groundStation")!)).toEqual({ lat: 51.4779, lon: -0.0015, heightM: 0 });
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/passes") && c.params.get("lat") === "51.4779")).toBe(true));
+    // Each pass is a stem in the chart; its figure is drawn from the start the API reported.
+    const chart = screen.getByTestId("passes-chart");
+    expect(chart).toHaveTextContent("highest 20°");
+    expect(chart).toHaveTextContent("threshold 10°");
+    const figure = figureOf("passes-chart");
+    expect(figure.pathname).toBe("/api/v1/analysis/satellites/25544/passes/figure");
+    expect(figure.searchParams.get("start")).toBe("2026-12-20T12:00:00Z");
+    expect(figure.searchParams.get("days")).toBe("2");
+    expect(figure.searchParams.get("lat")).toBe("51.4779");
+    // The station is on the map's figure too.
+    expect(figureOf("ground-track-chart").searchParams.get("station_lat")).toBe("51.4779");
   });
 
   it("refuses an impossible station", async () => {

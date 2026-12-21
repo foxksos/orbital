@@ -35,6 +35,7 @@ export function GroundTrackMap({
   station,
   objectName,
   busy,
+  figure,
 }: {
   points: GroundPoint[];
   nowIso: string;
@@ -42,6 +43,7 @@ export function GroundTrackMap({
   station: Station | null;
   objectName: string;
   busy: boolean;
+  figure?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box, 720);
@@ -81,6 +83,8 @@ export function GroundTrackMap({
       title="Ground track"
       caption={`Where ${objectName} passes overhead: the last orbit (faded) and the next two, by SGP4`}
       busy={busy}
+      figure={figure}
+      testId="ground-track-chart"
       legend={
         <>
           <span className={chartStyles.legendItem}>

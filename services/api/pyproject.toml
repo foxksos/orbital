@@ -20,6 +20,7 @@ dependencies = [
     "sgp4==2.27",
     # Time scales, frames and Earth orientation (R3).
     "astropy==8.0.3",
+    "matplotlib==3.11.2",
 ]
 
 [project.scripts]
@@ -46,8 +47,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "PT", "N"]
-# Physics notation in docstrings: ν (true anomaly) and − (minus) are intended.
-allowed-confusables = ["ν", "−"]
+# Physics notation in docstrings: ν (true anomaly) and − (minus) are intended; so is –
+# (en dash) in ranges that figures and messages show ("100–2,000 km").
+allowed-confusables = ["ν", "−", "–"]
 
 [tool.mypy]
 python_version = "3.12"

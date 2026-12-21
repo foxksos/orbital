@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  enclosingTicks,
   timeTicks,
   axisFormatter,
   formatDuration,
@@ -43,5 +44,10 @@ describe("scales", () => {
   it("put time ticks on human values", () => {
     expect(timeTicks(3 * 3_600, 3 * 86_400).map(formatDuration)).toEqual(["6 h", "12 h", "1 d", "2 d"]);
     expect(timeTicks(600, 500 * 86_400).length).toBeLessThanOrEqual(6);
+  });
+
+  it("enclose a range in round ticks", () => {
+    expect(enclosingTicks(-9.9, 17.9, 5)).toEqual([-10, 0, 10, 20]);
+    expect(enclosingTicks(410, 440, 4)).toEqual([410, 420, 430, 440]);
   });
 });

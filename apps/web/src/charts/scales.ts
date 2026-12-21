@@ -92,3 +92,43 @@ export function timeTicks(minS: number, maxS: number, max = 6): number[] {
   const stride = Math.ceil(inside.length / max);
   return inside.filter((_, k) => k % stride === 0);
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const UTC_STEPS = [
+  5 * MINUTE_MS, 10 * MINUTE_MS, 15 * MINUTE_MS, 30 * MINUTE_MS, HOUR_MS, 2 * HOUR_MS, 3 * HOUR_MS,
+  6 * HOUR_MS, 12 * HOUR_MS, DAY_MS, 2 * DAY_MS, 5 * DAY_MS, 10 * DAY_MS,
+];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Ticks on a UTC time axis (ms) at round times, at most about ``target`` of them. */
+export function utcTicks(startMs: number, endMs: number, target = 5): { ticks: number[]; stepMs: number } {
+  const span = Math.max(endMs - startMs, 1);
+  const stepMs = UTC_STEPS.find((s) => span / s <= target) ?? UTC_STEPS.at(-1)!;
+  const ticks: number[] = [];
+  // Steps of a day or less divide the day, so multiples from the Unix epoch fall on round UTC times.
+  for (let t = Math.ceil(startMs / stepMs) * stepMs; t <= endMs; t += stepMs) ticks.push(t);
+  return { ticks, stepMs };
+}
+
+/** "14:30" on a time axis; the date ("21 Dec") at midnight and for steps of a day or more. */
+export function formatUtcTick(ms: number, stepMs: number): string {
+  const d = new Date(ms);
+  if (stepMs >= DAY_MS || (d.getUTCHours() === 0 && d.getUTCMinutes() === 0)) {
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  }
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+/** Round ticks that enclose [min, max]: the first at or below min, the last at or above max,
+ * so an axis drawn from first to last labels every gridline. */
+export function enclosingTicks(min: number, max: number, target = 5): number[] {
+  const inner = niceLinearTicks(min, max, target);
+  if (inner.length < 2) return [min, max];
+  const step = inner[1]! - inner[0]!;
+  const ticks = [...inner];
+  if (ticks[0]! > min) ticks.unshift(Number((ticks[0]! - step).toPrecision(12)));
+  if (ticks.at(-1)! < max) ticks.push(Number((ticks.at(-1)! + step).toPrecision(12)));
+  return ticks;
+}

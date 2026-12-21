@@ -1,3 +1,4 @@
+import palette from "@orbital/golden/palette.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 import { contrastRatio, relativeLuminance } from "./contrast";
 import { color, tokenStylesheet, type ColorToken } from "./tokens";
@@ -86,5 +87,11 @@ describe("design tokens", () => {
     expect(css).toContain("--space-4: 16px;");
     for (const value of Object.values(color)) expect(css).toContain(value);
     expect(css).toContain("--color-series-neutral: #a9b6c6;");
+  });
+});
+
+describe("the shared palette", () => {
+  it("is the dark step of each slot the report figures draw in its light step", () => {
+    expect([color.series1, color.series2, color.series3]).toEqual(palette.categorical.map((slot) => slot.dark));
   });
 });

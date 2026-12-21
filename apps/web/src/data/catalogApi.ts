@@ -2,6 +2,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiUrl } from "@/charts/figure";
 import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -11,6 +12,8 @@ export type Satellite = components["schemas"]["Satellite"];
 export type SatellitesResponse = components["schemas"]["SatellitesResponse"];
 export type StatisticsResponse = components["schemas"]["StatisticsResponse"];
 export type HistogramOut = components["schemas"]["HistogramOut"];
+export type ScatterResponse = components["schemas"]["ScatterResponse"];
+export type Cell = components["schemas"]["Cell"];
 
 export type SortKey = "name" | "norad_id" | "regime" | "perigee" | "apogee" | "inclination" | "period" | "eccentricity" | "epoch";
 export type Regime = "" | "LEO" | "MEO" | "GEO" | "HEO" | "Other" | "Unknown";
@@ -80,6 +83,20 @@ export function exportHref(view: CatalogView): string {
   return `/api/v1/data/satellites.csv?${params.toString()}`;
 }
 
+/** The filters of a view as figure parameters (a figure has no order or page). */
+function figureQuery(view: CatalogView) {
+  return { ...queryOf(view), sort: undefined, order: undefined };
+}
+
+/** A population chart's figure (docs/adr/0012), for the same view the table shows. */
+export function statisticsFigure(view: CatalogView, chart: "regimes" | "inclination" | "altitude", scope?: "low" | "all"): string {
+  return apiUrl("/v1/data/statistics/figure", { ...figureQuery(view), chart, scope });
+}
+
+export function scatterFigure(view: CatalogView, scope: "low" | "all"): string {
+  return apiUrl("/v1/data/scatter/figure", { ...figureQuery(view), scope });
+}
+
 export function useGroups(enabled = true) {
   return useQuery({
     queryKey: ["catalog", "groups"],
@@ -119,6 +136,21 @@ export function useStatistics(view: CatalogView, enabled: boolean) {
     queryFn: async () => {
       const { data, error } = await createApiClient().GET("/v1/data/statistics", { params: { query } });
       if (!data) throw new CatalogError(message(error, "The statistics could not be computed."));
+      return data;
+    },
+  });
+}
+
+/** Every object's inclination and mean altitude in the same view, and where they crowd. */
+export function useScatter(view: CatalogView, enabled: boolean) {
+  const query = queryOf(view);
+  return useQuery({
+    queryKey: ["catalog", "scatter", view.group, view.filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await createApiClient().GET("/v1/data/scatter", { params: { query } });
+      if (!data) throw new CatalogError(message(error, "The scatter could not be computed."));
       return data;
     },
   });

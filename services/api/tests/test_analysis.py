@@ -264,3 +264,11 @@ def test_the_analysis_commands(isolated_data_dir: Path, capsys: pytest.CaptureFi
     out = capsys.readouterr().out
     assert "NASA ephemeris created 2026-12-18T16:54:39.482 by NASA/JSC/FOD/TOPO" in out
     assert "-1 to  +0" in out
+    figure = isolated_data_dir / "iss-check.svg"
+    assert main(["analysis", "validate-iss", "--figure", str(figure)], transport) == 0
+    assert figure.read_bytes().startswith(b"<?xml")
+    assert f"figure: {figure}" in capsys.readouterr().out
+    png = isolated_data_dir / "iss-check.png"
+    assert main(["analysis", "validate-iss", "--figure", str(png)], transport) == 0
+    assert png.read_bytes().startswith(b"\x89PNG")
+    assert main(["analysis", "validate-iss", "--figure", "iss.pdf"], transport) == 2

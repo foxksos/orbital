@@ -2,8 +2,9 @@
 
 import dataStyles from "@/data/Data.module.css";
 import { formatNumber } from "@/data/format";
-import { type DriftResponse, useDrift } from "./api";
+import { type DriftResponse, driftFigure, useDrift } from "./api";
 import styles from "./Analysis.module.css";
+import { DriftChart } from "./DriftChart";
 
 /** A number to ``decimals`` places with a true minus sign, and none on a zero ("−0.0" → "0.0"). */
 export function formatSigned(value: number, decimals: number): string {
@@ -108,6 +109,7 @@ export function Drift({ norad }: { norad: number }) {
         {eccentric &&
           ` The perigee stands still at the critical inclination, ${d.critical_inclination_deg.toFixed(2)}° (Molniya and Tundra orbits use it).`}
       </p>
+      <DriftChart data={d} figure={driftFigure(norad)} />
       <ul className={styles.note}>
         {d.notes.map((note) => (
           <li key={note}>{note}</li>

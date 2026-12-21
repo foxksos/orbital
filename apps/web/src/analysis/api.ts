@@ -2,6 +2,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { apiUrl } from "@/charts/figure";
 import { createApiClient } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -192,4 +193,55 @@ export function splitAtAntimeridian<T extends { lon_deg: number }>(points: T[]):
   }
   if (run.length) runs.push(run);
   return runs;
+}
+
+// ---------------------------------------------------------------- figures (docs/adr/0012)
+
+const satellite = (norad: number) => `/v1/analysis/satellites/${norad}`;
+
+/** The ground track (a map) or its height over time, for the same window the page shows. */
+export function trackFigure(
+  norad: number,
+  startIso: string,
+  minutes: number,
+  stepS: number,
+  chart: "map" | "height",
+  nowIso?: string,
+  station?: Station | null,
+): string {
+  return apiUrl(`${satellite(norad)}/track/figure`, {
+    chart,
+    start: startIso,
+    minutes,
+    step_s: stepS,
+    now: nowIso,
+    station_lat: chart === "map" ? station?.lat : undefined,
+    station_lon: chart === "map" ? station?.lon : undefined,
+  });
+}
+
+/** The passes the page lists: the same station, window and start (as the API reported it). */
+export function passesFigure(norad: number, data: PassesResponse): string {
+  return apiUrl(`${satellite(norad)}/passes/figure`, {
+    lat: data.station.lat_deg,
+    lon: data.station.lon_deg,
+    height_m: data.station.height_m,
+    min_elevation: data.min_elevation_deg,
+    days: data.days,
+    start: data.start,
+  });
+}
+
+export function driftFigure(norad: number): string {
+  return apiUrl(`${satellite(norad)}/drift/figure`);
+}
+
+/** The sweep the page shows: the same target, departure and flight times. */
+export function transferFigure(norad: number, ask: TransferAsk): string {
+  return apiUrl(`${satellite(norad)}/transfer/figure`, {
+    to: ask.to,
+    depart: ask.departIso,
+    tof_min_s: ask.tofMinMin !== null ? ask.tofMinMin * 60 : undefined,
+    tof_max_s: ask.tofMaxMin !== null ? ask.tofMaxMin * 60 : undefined,
+  });
 }

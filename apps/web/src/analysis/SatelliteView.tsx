@@ -9,13 +9,17 @@ import {
   formatLatLon,
   formatSeconds,
   type PassesResponse,
+  passesFigure,
   type Station,
+  trackFigure,
   usePasses,
   useSatelliteState,
   useTrack,
 } from "./api";
 import { Drift } from "./Drift";
 import { GroundTrackMap } from "./GroundTrackMap";
+import { HeightChart } from "./HeightChart";
+import { PassesChart } from "./PassesChart";
 import { Transfer } from "./Transfer";
 import styles from "./Analysis.module.css";
 
@@ -146,6 +150,9 @@ function Passes({ norad, station, onStation }: { norad: number; station: Station
             {passes.data.passes.length} passes above {passes.data.min_elevation_deg}° over {formatLatLon(passes.data.station.lat_deg, "lat")},{" "}
             {formatLatLon(passes.data.station.lon_deg, "lon")} in the next {passes.data.days} days.
           </p>
+          {passes.data.passes.length > 0 && (
+            <PassesChart data={passes.data} figure={passesFigure(norad, passes.data)} busy={passes.isFetching} />
+          )}
           <PassesTable data={passes.data} />
           <ul className={styles.note}>
             {passes.data.notes.map((n) => (
@@ -237,15 +244,25 @@ export default function SatelliteView({ norad }: { norad: number }) {
       </p>
 
       {track.isError && <p role="alert">{track.error.message}</p>}
-      {track.data && (
-        <GroundTrackMap
-          points={track.data.points}
-          nowIso={s.at}
-          current={s.ground}
-          station={station}
-          objectName={es.object_name}
-          busy={track.isFetching}
-        />
+      {track.data && startIso && (
+        <>
+          <GroundTrackMap
+            points={track.data.points}
+            nowIso={s.at}
+            current={s.ground}
+            station={station}
+            objectName={es.object_name}
+            busy={track.isFetching}
+            figure={trackFigure(norad, startIso, minutes, stepS, "map", s.at, station)}
+          />
+          <HeightChart
+            points={track.data.points}
+            nowIso={s.at}
+            objectName={es.object_name}
+            busy={track.isFetching}
+            figure={trackFigure(norad, startIso, minutes, stepS, "height", s.at)}
+          />
+        </>
       )}
 
       <Passes norad={norad} station={station} onStation={setStation} />

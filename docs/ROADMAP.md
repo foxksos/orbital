@@ -235,13 +235,22 @@ ground positions within 55 m of Astropy's. On the 16,954-object snapshot,
 the statistics equal the table's counts in nine filtered views
 (SCIENCE.md §6.2, §7).
 
-### R4: Research visualizations (M)
-*Grows alongside R2 and R3.*
+### R4: Research visualizations (M): done
+*Grows alongside R2 and R3.* Decided in ADR 0012.
 - Scatter, histogram and time-series charts in the existing chart system
   (validated palette, a table view for every chart).
 - Figures for reports drawn with Matplotlib in the same palette.
 
 **Exit:** every R2 and R3 view has its chart and table, and its figure export.
+**Status:** met (2026-12-21). The catalog's objects (a scatter of
+inclination against mean altitude), its population (regimes, inclination,
+mean altitude), a satellite's ground track and height over time, its passes,
+its J2 rates and a Lambert sweep each have a chart, a table and a figure
+endpoint; the ISS check draws its figure from the command line. On the
+16,954-object snapshot, 81 figures of eight real satellites and the
+population render in 155 ms (median) and are byte-identical when asked
+again; the scatter counts what the table counts in four filtered views, and
+each figure carries the numbers its endpoint serves (tests/test_figures.py).
 
 ### R5: Research reports (M)
 *Depends on R1–R4.*
@@ -294,7 +303,8 @@ External dependencies:
 | `sgp4` 2.27 | R2, R3 | MIT; Vallado's SGP4 implementation, pinned exactly |
 | `astropy` 8.0.3 (+ `astropy-iers-data`) | R3a | BSD; frames and time scales; IERS data bundled, locked |
 | NASA ISS trajectory data | R3a | Public domain; the independent check of SGP4 |
-| `matplotlib` | R4 | Added when first used |
+| `matplotlib` 3.11.2 | R4 | PSF-style license; report figures, pinned exactly (a new version changes the files) |
+| Natural Earth 1:110m land | R4 | Public domain; bundled for the ground-track figure |
 
 ---
 
@@ -307,6 +317,7 @@ External dependencies:
 | Real data read through an idealized model | Wrong conclusions | Every result names its model (two-body, SGP4) and its data's age; GP data goes only to SGP4 |
 | Old GP data | Positions off by kilometers per day of age | The data's age is shown everywhere it is used |
 | The browser animator and the backend physics drift apart | Animation disagrees with the numbers | Shared golden vectors; parity test in CI |
+| A chart and its report figure disagree | A report shows other numbers than the app | Both drawn from the same endpoint's result; tests check each figure carries the served numbers; one palette file checked by both suites |
 | aerospace-mcp churn (alpha, single maintainer) | Upgrades break things | Exact pins, an adapter layer, our own known-answer tests, upgrade gate |
 | PDFs without text, odd layouts | Missing or wrong search text | Flag PDFs without a text layer; keep extraction quality visible per paper |
 | Storage growth (PDFs, snapshots) | Disk fills | Content-addressed files (no duplicates); the data directory is the user's to place |

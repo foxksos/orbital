@@ -198,12 +198,24 @@ class SunRelation(BaseModel):
     )
 
 
+class RateCurves(BaseModel):
+    """J2's rates at this orbit's size and shape, across inclinations."""
+
+    inclination_deg: list[float] = Field(description="0° to 180°, 1° apart.")
+    raan_deg_per_day: list[float]
+    arg_perigee_deg_per_day: list[float]
+
+
 class DriftResponse(BaseModel):
     element_set: ElementSet
     mean_elements: MeanElements
     j2: J2Rates = Field(description="First-order J2 secular rates (closed form, SI constants).")
     sgp4: Sgp4Rates = Field(description="SGP4's own secular rates (J2, J2 squared and J4).")
     sun: SunRelation
+    curves: RateCurves = Field(
+        description="First-order J2 rates at this mean semi-major axis and eccentricity for every "
+        "inclination: where the orbit sits among its neighbours."
+    )
     critical_inclination_deg: float = Field(
         description="Where the perigee stands still: 63.43° (prograde) or 116.57° (retrograde)."
     )
@@ -533,6 +545,8 @@ def drift(
             "hardly defined."
         )
     critical = j2.CRITICAL_INCLINATION_DEG
+    grid = [float(i) for i in range(181)]
+    curve = [j2.secular_rates(a_km * 1e3, sat.ecco, math.radians(i)) for i in grid]
     return DriftResponse(
         element_set=_element_set(record, snap),
         mean_elements=MeanElements(
@@ -557,6 +571,11 @@ def drift(
             sun_synchronous=abs(node - sun) <= SSO_TOLERANCE_DEG_PER_DAY,
             mltan_hours=mltan,
             mltan_drift_min_per_day=(node - sun) / 15.0 * 60.0,
+        ),
+        curves=RateCurves(
+            inclination_deg=grid,
+            raan_deg_per_day=[j2.deg_per_day(c.raan) for c in curve],
+            arg_perigee_deg_per_day=[j2.deg_per_day(c.arg_perigee) for c in curve],
         ),
         critical_inclination_deg=critical if record.inclination_deg <= 90 else 180.0 - critical,
         notes=notes,

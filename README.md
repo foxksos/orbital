@@ -8,10 +8,11 @@ with no paid AI service.
 
 
 **Status:** the orbital-mechanics workbench (M0–M3), the research
-foundations (R0), the paper library (R1), the data explorer (R2) and
+foundations (R0), the paper library (R1), the data explorer (R2),
 orbital analysis (R3a and R3b: SGP4, real satellites in 3D, population
-statistics, J2 drift, Lambert transfers and the rocket equation) are done;
-research visualizations (R4) and reports (R5) are next.
+statistics, J2 drift, Lambert transfers and the rocket equation) and
+research visualizations (R4: a chart and table for every analysis, each
+downloadable as a report figure) are done; reports (R5) are next.
 - `/transfer`, the mission workbench: set up two circular orbits, compare
   Hohmann, plane-change and bi-elliptic strategies side by side, watch the
   chosen one fly in 3D with its burns and Δv arrows, read its Δv budget,
@@ -27,17 +28,26 @@ research visualizations (R4) and reports (R5) are next.
 - `/data`, the satellite catalog: download any of CelesTrak's groups (the
   active-satellite catalog, stations, GPS, Starlink, …), browse its objects
   by regime, inclination, mean perigee and apogee and data age, see the
-  population of the same selection (regimes, mean altitude, inclination),
-  export CSV that names the download every row came from, and have chosen
+  population of the same selection (regimes, mean altitude, inclination,
+  and every object on the inclination–altitude plane with where they
+  crowd), export CSV that names the download every row came from, and have chosen
   groups refreshed on schedule. Below it, the public sources ORBITAL downloads
   from (arXiv, CelesTrak, NASA NTRS, NASA's ISS trajectory), their rules,
   and the log of every download with its time, license and checksum.
 - `/satellites/<NORAD id>`, one satellite propagated with SGP4 (open it
-  from the catalog): where it is now, its ground track on a world map, its
-  passes over a ground station you enter, how J2 turns its orbit (and
-  whether it is sun-synchronous, with its node's local time), and the Δv to
-  reach another catalog satellite (Lambert, over a range of flight times),
-  each result naming the element set and download it came from.
+  from the catalog): where it is now, its ground track on a world map and
+  its height over time, its passes over a ground station you enter, how J2
+  turns its orbit (and whether it is sun-synchronous, with its node's local
+  time, and the rates across inclinations), and the Δv to reach another
+  catalog satellite (Lambert, over a range of flight times), each result
+  naming the element set and download it came from.
+
+Every chart on the Data and satellite pages has a table view and a
+**Figure** link: the API draws the same result with Matplotlib as SVG (for
+reports) or PNG, in the app's palette stepped for white paper, with a
+source line naming the data and its download
+([ADR 0012](docs/adr/0012-research-visualizations.md)). The same inputs give
+the same file.
 - `/library`, the paper library: add PDFs from your computer, or search
   arXiv and NASA's Technical Reports Server and add papers from them. Search
   the full text with filters for year, source, tag and author, tag papers,
@@ -172,7 +182,7 @@ uv run orbital analysis passes 25544 --lat 51.4779 --lon -0.0015 --days 2
 
 `orbital analysis validate-iss` downloads NASA's published ISS trajectory
 and shows how far SGP4 is from it, by the element set's age (SCIENCE.md
-§6.1).
+§6.1). Add `--figure iss-check.svg` (or `.png`) to draw it too.
 
 ### The paper library from the command line
 
@@ -261,6 +271,9 @@ These files are generated and committed. CI fails if one is stale.
 - **The 3D view's parity file**: `packages/golden/satellite_parity.json`
   comes from the backend. After changing the ephemeris sampling, run
   `uv run python scripts/derive_satellite_parity.py` in `services/api`.
+- **The palette**: `packages/golden/palette.json` is written by hand. It
+  holds both steps of each series color: the web tokens and the figure style
+  are tested against it, so change all three together.
 
 ## Dependency upgrades
 

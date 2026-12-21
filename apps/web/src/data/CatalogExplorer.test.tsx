@@ -102,6 +102,22 @@ function groups() {
   };
 }
 
+const SCATTER = {
+  snapshot: SNAPSHOT,
+  total: 3,
+  unknown: 1,
+  norad_id: [25544, 48274],
+  object_name: ["ISS (ZARYA)", "CSS (TIANHE)"],
+  inclination_deg: [51.632, 41.47],
+  mean_altitude_km: [417.5, 384.2],
+  densest_low: [
+    { altitude_min_km: 375, altitude_max_km: 400, inclination_min_deg: 40, inclination_max_deg: 42, count: 1 },
+    { altitude_min_km: 400, altitude_max_km: 425, inclination_min_deg: 50, inclination_max_deg: 52, count: 1 },
+  ],
+  densest_all: [],
+  model: "Mean altitude.",
+};
+
 function stubApi() {
   calls = [];
   // jsdom has no layout: charts keep their fallback widths.
@@ -130,6 +146,7 @@ function stubApi() {
         return Response.json(groups().groups[1]);
       }
       if (url.pathname === "/api/v1/data/statistics") return Response.json(STATISTICS);
+      if (url.pathname === "/api/v1/data/scatter") return Response.json(SCATTER);
       if (url.pathname === "/api/v1/data/satellites") {
         const offset = Number(url.searchParams.get("offset") ?? 0);
         return Response.json({
@@ -249,6 +266,23 @@ describe("CatalogExplorer", () => {
     expect(altitude).toHaveTextContent("both axes on log scales");
     fireEvent.click(within(altitude).getByRole("button", { name: "Table" }));
     expect(within(altitude).getByRole("row", { name: /No mean orbit 1/ })).toBeInTheDocument();
+    // Every chart offers its figure, drawn by the API from the same filters.
+    const svg = (testId: string) =>
+      within(screen.getByTestId(testId)).getByRole("link", { name: "SVG" }).getAttribute("href")!;
+    expect(svg("regime-chart")).toBe("/api/v1/data/statistics/figure?group=stations&regime=LEO&chart=regimes&format=svg");
+    expect(svg("inclination-chart")).toContain("chart=inclination");
+    expect(svg("altitude-chart")).toBe(
+      "/api/v1/data/statistics/figure?group=stations&regime=LEO&chart=altitude&scope=all&format=svg",
+    );
+    // The scatter follows the same altitude range, and lists where objects crowd.
+    const scatter = await screen.findByTestId("scatter-chart");
+    expect(scatter).toHaveTextContent("every orbit, altitude on a log scale; 1 outside this range or without a mean orbit");
+    expect(svg("scatter-chart")).toBe("/api/v1/data/scatter/figure?group=stations&regime=LEO&scope=all&format=svg");
+    fireEvent.click(within(scatter).getByRole("button", { name: "Low orbits" }));
+    expect(scatter).toHaveTextContent("Outlined: 1 objects at 375–400 km, 40–42°");
+    expect(altitude).toHaveTextContent("Low orbits in 25-km bins");
+    fireEvent.click(within(scatter).getByRole("button", { name: "Table" }));
+    expect(within(scatter).getByRole("row", { name: "400–425 km 50–52° 1 33.3%" })).toBeInTheDocument();
     // Back to the table.
     fireEvent.click(screen.getByRole("button", { name: "Objects" }));
     expect(await screen.findByTestId("catalog-table")).toBeInTheDocument();

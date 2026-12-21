@@ -6,7 +6,7 @@ import { formatDuration } from "@/charts/scales";
 import dataStyles from "@/data/Data.module.css";
 import { formatWhen } from "@/data/format";
 import { formatDeltaV } from "@/sim/format";
-import { type TransferAsk, useTransfer } from "./api";
+import { type TransferAsk, transferFigure, useTransfer } from "./api";
 import styles from "./Analysis.module.css";
 import { arcText, TransferChart } from "./TransferChart";
 
@@ -99,7 +99,9 @@ export function Transfer({ norad }: { norad: number }) {
                 ? `To ${data.to_element_set.object_name}: no arc for any of the ${data.failed} flight times (the positions line up through the Earth's centre, or SGP4 cannot place the target).`
                 : `To ${data.to_element_set.object_name}: no arc in this window stays above the atmosphere.`}
           </p>
-          {data.points.length > 1 && <TransferChart points={data.points} best={best} busy={transfer.isFetching} />}
+          {data.points.length > 1 && ask && (
+            <TransferChart points={data.points} best={best} busy={transfer.isFetching} figure={transferFigure(norad, ask)} />
+          )}
           <ul className={styles.note}>
             {data.notes.map((n) => (
               <li key={n}>{n}</li>

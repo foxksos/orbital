@@ -2065,6 +2065,248 @@
         }
       }
     },
+    "/v1/data/scatter": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Inclination and mean altitude of every filtered element set, and where they crowd",
+        "operationId": "catalogScatter",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScatterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/data/snapshots": {
       "get": {
         "tags": [
@@ -2766,6 +3008,1125 @@
           }
         }
       }
+    },
+    "/v1/data/statistics/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "A population chart as a figure: regimes, inclination or mean altitude",
+        "operationId": "catalogStatisticsFigure",
+        "parameters": [
+          {
+            "name": "chart",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "regimes",
+                "inclination",
+                "altitude"
+              ],
+              "type": "string",
+              "title": "Chart"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "low",
+                "all"
+              ],
+              "type": "string",
+              "description": "Altitude range: low orbits (100–2,000 km, linear) or all (log scale).",
+              "default": "low",
+              "title": "Scope"
+            },
+            "description": "Altitude range: low orbits (100–2,000 km, linear) or all (log scale)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/data/scatter/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "Inclination against mean altitude as a figure",
+        "operationId": "catalogScatterFigure",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "low",
+                "all"
+              ],
+              "type": "string",
+              "description": "Altitude range: low orbits (100–2,000 km, linear) or all (log scale).",
+              "default": "low",
+              "title": "Scope"
+            },
+            "description": "Altitude range: low orbits (100–2,000 km, linear) or all (log scale)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "CelesTrak group.",
+              "title": "Group"
+            },
+            "description": "CelesTrak group."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest)."
+          },
+          {
+            "name": "regime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "LEO",
+                    "MEO",
+                    "GEO",
+                    "HEO",
+                    "Other",
+                    "Unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Regime"
+            }
+          },
+          {
+            "name": "inclination_min",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Min"
+            }
+          },
+          {
+            "name": "inclination_max",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inclination Max"
+            }
+          },
+          {
+            "name": "altitude_min_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean perigee at least this.",
+              "title": "Altitude Min Km"
+            },
+            "description": "Mean perigee at least this."
+          },
+          {
+            "name": "altitude_max_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 10000000,
+                  "minimum": -7000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mean apogee at most this.",
+              "title": "Altitude Max Km"
+            },
+            "description": "Mean apogee at most this."
+          },
+          {
+            "name": "max_age_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100000,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Age Days"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, NORAD id or COSPAR id.",
+              "title": "Q"
+            },
+            "description": "Name, NORAD id or COSPAR id."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "name",
+                "norad_id",
+                "regime",
+                "perigee",
+                "apogee",
+                "inclination",
+                "period",
+                "eccentricity",
+                "epoch"
+              ],
+              "type": "string",
+              "default": "name",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "asc",
+              "title": "Order"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/track/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "The ground track as a figure: on a map, or its height over time",
+        "operationId": "satelliteTrackFigure",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "chart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "map",
+                "height"
+              ],
+              "type": "string",
+              "default": "map",
+              "title": "Chart"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Start"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 4320,
+              "exclusiveMinimum": 0,
+              "default": 180.0,
+              "title": "Minutes"
+            }
+          },
+          {
+            "name": "step_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 600,
+              "minimum": 5,
+              "default": 30.0,
+              "title": "Step S"
+            }
+          },
+          {
+            "name": "now",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Mark the satellite here and fade the track before it, as the app.",
+              "title": "Now"
+            },
+            "description": "Mark the satellite here and fade the track before it, as the app."
+          },
+          {
+            "name": "station_lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 90,
+                  "minimum": -90
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Lat"
+            }
+          },
+          {
+            "name": "station_lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 180,
+                  "minimum": -180
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Lon"
+            }
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/passes/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "Passes over a ground station as a figure: the highest elevation of each",
+        "operationId": "satellitePassesFigure",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "description": "Degrees, north positive.",
+              "title": "Lat"
+            },
+            "description": "Degrees, north positive."
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "description": "Degrees, east positive.",
+              "title": "Lon"
+            },
+            "description": "Degrees, east positive."
+          },
+          {
+            "name": "height_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 9000,
+              "minimum": -500,
+              "default": 0.0,
+              "title": "Height M"
+            }
+          },
+          {
+            "name": "min_elevation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 89,
+              "minimum": 0,
+              "default": 10.0,
+              "title": "Min Elevation"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 10.0,
+              "exclusiveMinimum": 0,
+              "default": 2.0,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Start"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/drift/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "J2's rates against inclination as a figure, this orbit marked",
+        "operationId": "satelliteDriftFigure",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "snapshot",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A snapshot id (default: the newest holding this satellite).",
+              "title": "Snapshot"
+            },
+            "description": "A snapshot id (default: the newest holding this satellite)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analysis/satellites/{norad_id}/transfer/figure": {
+      "get": {
+        "tags": [
+          "figures"
+        ],
+        "summary": "Δv to reach another satellite against flight time, as a figure",
+        "operationId": "satelliteTransferFigure",
+        "parameters": [
+          {
+            "name": "norad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "NORAD catalog number.",
+              "title": "Norad Id"
+            },
+            "description": "NORAD catalog number."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 999999999,
+              "minimum": 1,
+              "description": "The target's NORAD number.",
+              "title": "To"
+            },
+            "description": "The target's NORAD number."
+          },
+          {
+            "name": "depart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UTC (default: now).",
+              "title": "Depart"
+            },
+            "description": "UTC (default: now)."
+          },
+          {
+            "name": "tof_min_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 864000.0,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tof Min S"
+            }
+          },
+          {
+            "name": "tof_max_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 864000.0,
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tof Max S"
+            }
+          },
+          {
+            "name": "steps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 240,
+              "minimum": 2,
+              "default": 96,
+              "title": "Steps"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "svg",
+                "png"
+              ],
+              "type": "string",
+              "description": "svg (vector, for reports) or png (200 dpi).",
+              "default": "svg",
+              "title": "Format"
+            },
+            "description": "svg (vector, for reports) or png (200 dpi)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figure, as an attachment.",
+            "content": {
+              "image/svg+xml": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3160,6 +4521,39 @@
         ],
         "title": "BurnPropellantOut"
       },
+      "Cell": {
+        "properties": {
+          "altitude_min_km": {
+            "type": "number",
+            "title": "Altitude Min Km"
+          },
+          "altitude_max_km": {
+            "type": "number",
+            "title": "Altitude Max Km"
+          },
+          "inclination_min_deg": {
+            "type": "number",
+            "title": "Inclination Min Deg"
+          },
+          "inclination_max_deg": {
+            "type": "number",
+            "title": "Inclination Max Deg"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "altitude_min_km",
+          "altitude_max_km",
+          "inclination_min_deg",
+          "inclination_max_deg",
+          "count"
+        ],
+        "title": "Cell"
+      },
       "CentralBody": {
         "properties": {
           "name": {
@@ -3427,6 +4821,10 @@
           "sun": {
             "$ref": "#/components/schemas/SunRelation"
           },
+          "curves": {
+            "$ref": "#/components/schemas/RateCurves",
+            "description": "First-order J2 rates at this mean semi-major axis and eccentricity for every inclination: where the orbit sits among its neighbours."
+          },
           "critical_inclination_deg": {
             "type": "number",
             "title": "Critical Inclination Deg",
@@ -3450,6 +4848,7 @@
           "j2",
           "sgp4",
           "sun",
+          "curves",
           "critical_inclination_deg",
           "notes",
           "model"
@@ -5811,6 +7210,40 @@
         ],
         "title": "PropellantResult"
       },
+      "RateCurves": {
+        "properties": {
+          "inclination_deg": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Inclination Deg",
+            "description": "0° to 180°, 1° apart."
+          },
+          "raan_deg_per_day": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Raan Deg Per Day"
+          },
+          "arg_perigee_deg_per_day": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Arg Perigee Deg Per Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inclination_deg",
+          "raan_deg_per_day",
+          "arg_perigee_deg_per_day"
+        ],
+        "title": "RateCurves",
+        "description": "J2's rates at this orbit's size and shape, across inclinations."
+      },
       "ReferenceOrbits": {
         "properties": {
           "frame": {
@@ -6086,6 +7519,87 @@
           "model"
         ],
         "title": "SatellitesResponse"
+      },
+      "ScatterResponse": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotInfo"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Objects that pass the filters, as the table counts them."
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown",
+            "description": "Objects without a mean orbit: counted, not plotted."
+          },
+          "norad_id": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Norad Id",
+            "description": "The plotted objects, by NORAD number."
+          },
+          "object_name": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Object Name"
+          },
+          "inclination_deg": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Inclination Deg"
+          },
+          "mean_altitude_km": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Mean Altitude Km",
+            "description": "(perigee + apogee) / 2, as the histograms."
+          },
+          "densest_low": {
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "type": "array",
+            "title": "Densest Low",
+            "description": "The most crowded 25-km x 2° cells of low orbits (100–2,000 km), most first."
+          },
+          "densest_all": {
+            "items": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "type": "array",
+            "title": "Densest All",
+            "description": "The most crowded cells of every orbit: ten altitude bins a decade x 2°."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot",
+          "total",
+          "unknown",
+          "norad_id",
+          "object_name",
+          "inclination_deg",
+          "mean_altitude_km",
+          "densest_low",
+          "densest_all",
+          "model"
+        ],
+        "title": "ScatterResponse"
       },
       "SearchResponse": {
         "properties": {
