@@ -77,13 +77,16 @@ test("a real satellite flies where SGP4 and Astropy put it", async ({ page }) =>
   await page.goto(`/?sats=25544&epoch=${epoch}`);
   await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
+  const checks = parity.checks.filter((c) => Number.isInteger(c.t_s)).slice(0, 3);
+  // Inside the ephemeris: the URL's epoch is rounded to the millisecond, 0.4 ms before it starts.
+  await page.getByLabel("Elapsed simulation time").fill(String(checks[0]!.t_s));
 
   // Labeled with the model and the data age (following it, so the Earth never hides it).
   await expect(page.getByLabel("Selected satellite")).toHaveValue("sat-25544");
   await page.getByRole("button", { name: "Follow", exact: true }).click();
   await expect(page.locator("div", { hasText: /^ISS \(ZARYA\) · SGP4 · [\d.]+ h old$/ }).last()).toBeVisible();
 
-  for (const check of parity.checks.filter((c) => Number.isInteger(c.t_s)).slice(0, 3)) {
+  for (const check of checks) {
     await page.getByLabel("Elapsed simulation time").fill(String(check.t_s));
     // Readouts are rounded to 0.01° and 0.1 km.
     await expect

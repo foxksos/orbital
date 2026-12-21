@@ -2,9 +2,8 @@
 
 import { Canvas } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { formatAge } from "@/data/format";
 import { useSimulation } from "@/sim/context";
-import { realId, useRealSatelliteData, useSimTimeMs } from "@/sim/real";
+import { elementAgeText, realId, useRealSatelliteData, useSimTimeMs } from "@/sim/real";
 import { type CameraMode, useView } from "@/sim/view";
 import { color } from "@/styles/tokens";
 import { AXES } from "./EciAxes";
@@ -41,8 +40,7 @@ export default function Viewport() {
     // Real satellites are always labeled: name, model and how old their elements are.
     for (const { norad, data } of reals) {
       if (!data) continue;
-      const days = (nowMs - data.epochMs) / 86_400_000;
-      const age = days >= 0 ? `${formatAge(days)} old` : `epoch ${formatAge(days)}`;
+      const age = elementAgeText((nowMs - data.epochMs) / 86_400_000);
       items.push({
         id: realId(norad),
         text: `${data.elementSet.object_name} · SGP4 · ${age}`,

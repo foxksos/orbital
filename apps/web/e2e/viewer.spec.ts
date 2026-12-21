@@ -21,6 +21,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("the 3D view animates the selected satellite with API-backed readouts", async ({ page }) => {
+  // From the default camera the ISS-like satellite is behind the Earth for its first 1,930 s:
+  // look at it an hour in, when it is in view (waiting for it raced the runner's speed).
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByLabel("Elapsed simulation time").fill("3600");
   // The frame loop positions labels: a visible label means the scene is rendering.
   await expect(page.locator("div", { hasText: /^ISS-like$/ }).last()).toBeVisible();
 
@@ -29,6 +33,7 @@ test("the 3D view animates the selected satellite with API-backed readouts", asy
   expect(altitude).toBeGreaterThanOrEqual(416);
   expect(altitude).toBeLessThanOrEqual(424);
 
+  await page.getByRole("button", { name: "Play" }).click();
   const before = await elapsedSeconds(page);
   await expect.poll(() => elapsedSeconds(page)).toBeGreaterThan(before);
   await expect(page.getByTestId("sim-utc")).toContainText("2026-12-18");

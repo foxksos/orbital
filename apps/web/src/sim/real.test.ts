@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_REAL_SATELLITES, noradOf, parseSats, realId, simTimeMs, useRealSatellites, withSats } from "./real";
+import {
+  elementAgeText,
+  MAX_REAL_SATELLITES,
+  noradOf,
+  parseSats,
+  realId,
+  simTimeMs,
+  useRealSatellites,
+  withSats,
+} from "./real";
 
 describe("real satellites in the URL", () => {
   it("reads ?sats= leniently: valid, distinct, at most twelve", () => {
@@ -27,6 +36,12 @@ describe("real satellites in the URL", () => {
 
   it("reads the clock's instant", () => {
     expect(simTimeMs({ epochMs: 1_000, elapsedS: 2.5 })).toBe(3_500);
+  });
+
+  it("says how old an element set is, a few milliseconds early counting as none", () => {
+    expect(elementAgeText(1.2)).toBe("1.2 days old");
+    expect(elementAgeText(-4e-9)).toBe("0.0 h old"); // the clock 0.4 ms before the epoch
+    expect(elementAgeText(-0.1)).toBe("epoch in 2.4 h"); // published ahead of its epoch
   });
 });
 

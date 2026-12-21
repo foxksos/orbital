@@ -10,6 +10,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { type ElementSet, fetchEphemeris } from "@/analysis/api";
+import { formatAge } from "@/data/format";
 import { type Ephemeris, makeEphemeris, parseUtcMs } from "@/physics/teme";
 import { type ClockState } from "./clock";
 import { useClock, useSimulation } from "./context";
@@ -124,6 +125,17 @@ export function useRealSatelliteData(): RealSatelliteEntry[] {
         pending: result.isPending,
       })),
   });
+}
+
+/** Under a minute either way, an element set's age reads as none (not "in 0.0 h"). */
+export function settledAge(days: number): number {
+  return Math.abs(days) < 1 / 1_440 ? 0 : days;
+}
+
+/** "1.2 days old", or "epoch in 3.0 h" for an element set published ahead of its epoch. */
+export function elementAgeText(days: number): string {
+  const age = settledAge(days);
+  return age >= 0 ? `${formatAge(age)} old` : `epoch ${formatAge(age)}`;
 }
 
 export const simTimeMs = (clock: Pick<ClockState, "epochMs" | "elapsedS">): number =>

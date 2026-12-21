@@ -11,9 +11,11 @@ import { temeToGeodetic } from "@/physics/teme";
 import { formatPeriod } from "@/sim/format";
 import { liveReal, type RealLiveState } from "@/sim/live";
 import {
+  elementAgeText,
   MAX_REAL_SATELLITES,
   type RealSatelliteEntry,
   realId,
+  settledAge,
   useRealSatelliteData,
   useRealSatellites,
   useSimTimeMs,
@@ -62,10 +64,6 @@ function useLiveReal(norad: number): RealLiveState | null | undefined {
     return () => window.clearInterval(timer);
   }, [norad]);
   return state;
-}
-
-function ageText(days: number): string {
-  return days >= 0 ? `${formatAge(days)} old` : `epoch ${formatAge(days)}`;
 }
 
 /** The list of shown satellites and the box to add more. */
@@ -117,7 +115,7 @@ export function RealSatellites() {
                 >
                   <span className={styles.name}>{name}</span>
                   <span className={error ? styles.problem : styles.description} data-stale={days > STALE_DAYS || undefined}>
-                    {error ? error.message : pending ? "Computing positions…" : `${norad} · elements ${ageText(days)}`}
+                    {error ? error.message : pending ? "Computing positions…" : `${norad} · elements ${elementAgeText(days)}`}
                   </span>
                 </button>
                 <button
@@ -229,7 +227,7 @@ export function RealReadouts({ entry }: { entry: RealSatelliteEntry }) {
         </div>
         <div>
           <dt>Element set age</dt>
-          <dd data-stale={(days ?? 0) > STALE_DAYS || undefined}>{days !== null ? formatAge(days) : dash}</dd>
+          <dd data-stale={(days ?? 0) > STALE_DAYS || undefined}>{days !== null ? formatAge(settledAge(days)) : dash}</dd>
         </div>
       </dl>
       {live === null && (
