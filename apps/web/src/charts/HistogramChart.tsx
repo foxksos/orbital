@@ -84,7 +84,7 @@ export function HistogramChart({
   const range: [number, number] = [M.left, width - M.right];
   const x = xScale === "log" ? logScale(domain, range) : linearScale(domain, range);
   const max = Math.max(1, ...counts);
-  const yTicks = yScale === "log" ? powersOfTen(max) : niceLinearTicks(0, max, 4);
+  const yTicks = yScale === "log" ? powersOfTen(max) : niceLinearTicks(0, max, 4).filter(Number.isInteger);
   const top = yScale === "log" ? max * 1.6 : Math.max(max, yTicks.at(-1) ?? max);
   // A log axis starts below one, so a bin of one object still shows.
   const floor = yScale === "log" ? 0.5 : 0;

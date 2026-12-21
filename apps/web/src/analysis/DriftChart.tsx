@@ -21,6 +21,8 @@ export function DriftChart({ data, figure }: { data: DriftResponse; figure?: str
   // The axis reaches the round ticks around the curves, so every gridline is labeled.
   const yTicks = enclosingTicks(lo, hi, 5);
   const yDomain: [number, number] = [yTicks[0]!, yTicks.at(-1)!];
+  // High orbits turn by hundredths of a degree a day: as many decimals as the step needs.
+  const decimals = Math.max(0, -Math.floor(Math.log10(yTicks[1]! - yTicks[0]!) + 1e-9));
   const table = (
     <table className={chartStyles.table}>
       <thead>
@@ -58,7 +60,7 @@ export function DriftChart({ data, figure }: { data: DriftResponse; figure?: str
       xTicks={[0, 30, 60, 90, 120, 150, 180]}
       yTicks={yTicks}
       formatX={(v) => `${v}°`}
-      formatY={(v) => formatSigned(v, Math.abs(v) < 1 && v !== 0 ? 1 : 0)}
+      formatY={(v) => formatSigned(v, v === 0 ? 0 : decimals)}
       xTitle="inclination, °"
       yTitle="°/day"
       references={[

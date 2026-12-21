@@ -21,8 +21,8 @@ function save(blob: Blob, name: string) {
   document.body.append(link);
   link.click();
   link.remove();
-  // The browser has taken the blob by the time the click returns to the event loop.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Some browsers start reading the blob well after the click: keep it a minute.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Make a report and hand it to the browser as a download; resolves to its file name. */

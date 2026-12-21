@@ -42,12 +42,12 @@ def _count_axis(ticks: Sequence[float]) -> FuncFormatter:
 
 
 def nice_ticks(top: float, target: int = 4) -> list[float]:
-    """Round ticks (1, 2 or 5 x 10^k steps) from 0 to at least ``top``, as the app's charts."""
+    """Round ticks (1, 2 or 5 x 10^k steps) from 0 to at least ``top``, for counts: whole."""
     if top <= 0:
         return [0.0, 1.0]
     rough = top / target
     magnitude = 10 ** np.floor(np.log10(rough))
-    step = next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= rough)
+    step = max(1.0, next(m * magnitude for m in (1, 2, 5, 10) if m * magnitude >= rough))
     count = int(np.ceil(top / step - 1e-9))
     return [float(round(k * step, 10)) for k in range(count + 1)]
 

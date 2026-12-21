@@ -56,6 +56,33 @@ export function nearestPoint(index: PointIndex, x: number, y: number): number | 
   return best;
 }
 
+/** The dots, on a canvas. A component of its own, so that they are drawn whenever a canvas
+ * mounts: the frame drops it while the table shows. */
+function Dots({ pixels, width }: { pixels: PointIndex; width: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = canvas.current;
+    const context = el?.getContext("2d");
+    if (!el || !context) return;
+    const ratio = window.devicePixelRatio || 1;
+    el.width = Math.round(width * ratio);
+    el.height = Math.round(HEIGHT * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, HEIGHT);
+    context.fillStyle = color.series1;
+    context.globalAlpha = DOT_ALPHA;
+    context.beginPath();
+    pixels.px.forEach((px, k) => {
+      const py = pixels.py[k]!;
+      if (!Number.isFinite(px)) return;
+      context.moveTo(px + DOT_RADIUS, py);
+      context.arc(px, py, DOT_RADIUS, 0, 2 * Math.PI);
+    });
+    context.fill();
+  }, [pixels, width]);
+  return <canvas ref={canvas} className={styles.layer} style={{ width, height: HEIGHT }} aria-hidden="true" />;
+}
+
 export interface ScatterChartProps {
   title: string;
   caption?: string;
@@ -110,7 +137,6 @@ export function ScatterChart({
   testId,
 }: ScatterChartProps) {
   const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const width = useWidth(box);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -131,27 +157,6 @@ export function ScatterChart({
     });
     return indexPoints(px, py, HIT_RADIUS);
   }, [xs, ys, xDomain, yDomain, yScale, width]);
-
-  useEffect(() => {
-    const el = canvas.current;
-    const context = el?.getContext("2d");
-    if (!el || !context) return;
-    const ratio = window.devicePixelRatio || 1;
-    el.width = Math.round(width * ratio);
-    el.height = Math.round(HEIGHT * ratio);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, HEIGHT);
-    context.fillStyle = color.series1;
-    context.globalAlpha = DOT_ALPHA;
-    context.beginPath();
-    pixels.px.forEach((px, k) => {
-      const py = pixels.py[k]!;
-      if (!Number.isFinite(px)) return;
-      context.moveTo(px + DOT_RADIUS, py);
-      context.arc(px, py, DOT_RADIUS, 0, 2 * Math.PI);
-    });
-    context.fill();
-  }, [pixels, width]);
 
   const hovered = hover !== null && Number.isFinite(pixels.px[hover]) ? hover : null;
 
@@ -183,7 +188,7 @@ export function ScatterChart({
             {xTitle}
           </text>
         </svg>
-        <canvas ref={canvas} className={styles.layer} style={{ width, height: HEIGHT }} aria-hidden="true" />
+        <Dots pixels={pixels} width={width} />
         <svg
           width={width}
           height={HEIGHT}

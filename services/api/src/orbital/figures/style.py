@@ -88,6 +88,8 @@ RC: Final[dict[str, Any]] = {
     # Deterministic SVG: fixed ids, glyphs as paths (no font lookup by the viewer).
     "svg.hashsalt": "orbital",
     "svg.fonttype": "path",
+    # Text is text: a "$" in a search or a name is not the start of a formula.
+    "text.parse_math": False,
     "path.simplify": True,
 }
 

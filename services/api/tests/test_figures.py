@@ -96,6 +96,9 @@ def test_a_bar_is_square_at_its_baseline_and_round_at_its_end() -> None:
 def test_ticks_are_round_numbers() -> None:
     assert marks.log_ticks(100, 1_000) == [100, 200, 500, 1_000]
     assert marks.log_ticks(10_400, 56_000) == [20_000, 40_000]  # too narrow: linear steps
+    assert population.nice_ticks(1) == [0, 1]  # counts: never half an object
+    assert population.nice_ticks(2) == [0, 1, 2]
+    assert [marks.decimals(s) for s in (5, 2.5, 0.2, 0.005)] == [0, 1, 1, 3]
     assert population.nice_ticks(5_073) == [0, 2_000, 4_000, 6_000]
     assert population.compact(25_000, True) == "25K"
     assert population.compact(2_500, False) == "2,500"
@@ -320,6 +323,25 @@ def test_drift_curves_cross_where_the_table_says(api: TestClient) -> None:
     assert "sun-synchronous, +0.9856 °/day" in words
     assert "node" in words
     assert "perigee" in words
+
+
+def test_slow_drift_gets_ticks_that_differ(api: TestClient) -> None:
+    """A geostationary orbit's rates are hundredths of a degree a day."""
+    body = api.get(ISS + "/drift").json()
+    for name in ("raan_deg_per_day", "arg_perigee_deg_per_day"):
+        body["curves"][name] = [v / 500 for v in body["curves"][name]]
+        body["j2"][name] /= 500
+    body["sun"]["sun_synchronous_inclination_deg"] = None
+    fig = satellite.drift(DriftResponse.model_validate(body), "the source")
+    fig.canvas.draw()
+    labels = [t.get_text() for t in fig.axes[0].get_yticklabels()]
+    assert len(set(labels)) == len(labels) > 3
+
+
+def test_dollar_signs_are_text(api: TestClient) -> None:
+    for q in ("$^$", "$\\x$", "a$b$c"):
+        params = {"group": "stations", "chart": "regimes", "q": q}
+        assert api.get("/v1/data/statistics/figure", params=params).status_code == 200
 
 
 def test_the_transfer_figure_marks_the_least_dv(api: TestClient) -> None:

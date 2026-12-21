@@ -304,7 +304,10 @@ def drift(data: DriftResponse, source: str) -> Figure:
     ax.set_ylim(lo - 0.08 * span, hi + 0.12 * span)
     ax.xaxis.set_major_locator(FixedLocator([0.0, 30.0, 60.0, 90.0, 120.0, 150.0, 180.0]))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _pos: f"{v:.0f}°"))
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: _signed(v, 1) if v else "0"))
+    # High orbits turn by hundredths of a degree a day: as many decimals as the ticks need.
+    ticks = ax.get_yticks()
+    places = marks.decimals(float(ticks[1] - ticks[0]))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: _signed(v, places) if v else "0"))
     ax.axhline(0, color=style.AXIS, linewidth=0.72, zorder=2)
     if sso:
         marks.reference_y(ax, sun, f"sun-synchronous, {_signed(sun, 4)} °/day")

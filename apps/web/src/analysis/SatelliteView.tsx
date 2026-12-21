@@ -16,6 +16,7 @@ import {
   usePasses,
   useSatelliteState,
   useTrack,
+  useTransfer,
 } from "./api";
 import { ReportForm } from "@/reports/ReportForm";
 import type { ReportSpec } from "@/reports/api";
@@ -191,7 +192,10 @@ export default function SatelliteView({ norad }: { norad: number }) {
   const [opened] = useState(() => Date.now());
   const [station, setStation] = useState<Station | null>(() => savedStation());
   const [passSettings, setPassSettings] = useState<PassSettings>({ days: 2, minElevation: 10 });
-  const [transfer, setTransfer] = useState<TransferAsk | null>(null);
+  const [asked, setAsked] = useState<TransferAsk | null>(null);
+  // The Transfer section's own query: a report takes a transfer only once it has an answer.
+  const swept = useTransfer(norad, asked);
+  const transfer = swept.data && !swept.isPlaceholderData ? asked : null;
   const period = state.data?.element_set.period_min ?? null;
   const startIso = period ? new Date(opened - period * 60_000).toISOString() : null;
   const minutes = period ? Math.min(3 * period, 4320) : 0;
@@ -315,7 +319,7 @@ export default function SatelliteView({ norad }: { norad: number }) {
 
       <Drift norad={norad} />
 
-      <Transfer norad={norad} onAsk={setTransfer} />
+      <Transfer norad={norad} onAsk={setAsked} />
 
       <ReportForm spec={report} contents={contents} />
 

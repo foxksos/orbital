@@ -242,6 +242,11 @@ def number(value: float, decimals: int = 0) -> str:
     return f"{value:,.{decimals}f}".replace("-", "−")
 
 
+def decimals(step: float) -> int:
+    """How many decimals tell ticks ``step`` apart from each other, exactly."""
+    return next((d for d in range(8) if abs(round(step, d) - step) < step * 1e-6), 8)
+
+
 def log_ticks(lo: float, hi: float) -> list[float]:
     """Ticks at 1, 2 and 5 x 10^k inside [lo, hi]; a range too narrow for three of them gets
     round linear steps instead (as the app's charts)."""

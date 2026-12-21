@@ -50,6 +50,7 @@ let stateStatus = 200;
 let transferEmpty = false;
 let reported: unknown = null;
 let reportRefused = false;
+let transferRefused = false;
 
 function stubApi() {
   calls = [];
@@ -139,6 +140,9 @@ function stubApi() {
           model: MODEL,
         });
       }
+      if (url.pathname.endsWith("/transfer") && transferRefused) {
+        return Response.json({ detail: [{ type: "no_element_set", loc: [], msg: "There is no element set for 99." }] }, { status: 404 });
+      }
       if (url.pathname.endsWith("/transfer") && transferEmpty) {
         return Response.json({
           from_element_set: ELEMENT_SET,
@@ -220,6 +224,7 @@ beforeEach(() => {
   stateStatus = 200;
   transferEmpty = false;
   reported = null;
+  transferRefused = false;
   reportRefused = false;
   window.localStorage.clear();
   stubApi();
@@ -432,6 +437,7 @@ describe("SatelliteView", () => {
     fireEvent.change(within(transfer).getByLabelText("to min"), { target: { value: "150" } });
     fireEvent.click(within(transfer).getByRole("button", { name: "Compute" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Days" }), { target: { value: "3" } });
+    await screen.findByTestId("transfer-best");
     const report = screen.getByTestId("report");
     expect(report).toHaveTextContent("your station (whose coordinates it will show), the transfer to NORAD 48274");
     fireEvent.click(within(report).getByRole("button", { name: "Create a report" }));
@@ -451,6 +457,21 @@ describe("SatelliteView", () => {
     reportRefused = true;
     fireEvent.click(within(report).getByRole("button", { name: "Download report" }));
     expect(await within(report).findByRole("alert")).toHaveTextContent("There is no paper 7 in the library.");
+  });
+
+  it("leaves a transfer that failed out of the report", async () => {
+    transferRefused = true;
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
+    renderView();
+    const form = await screen.findByRole("form", { name: "Transfer" });
+    fireEvent.change(within(form).getByLabelText("To NORAD"), { target: { value: "99" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Compute" }));
+    expect(await screen.findByText("There is no element set for 99.")).toBeInTheDocument();
+    const report = screen.getByTestId("report");
+    fireEvent.click(within(report).getByRole("button", { name: "Create a report" }));
+    fireEvent.click(within(report).getByRole("button", { name: "Download report" }));
+    await within(report).findByRole("status");
+    expect(reported).toEqual({ kind: "satellite", norad_id: 25544, notes: "", papers: [] });
   });
 
   it("refuses an impossible station", async () => {

@@ -81,16 +81,18 @@ test("the population scatter draws every object and offers its figure", async ({
   const scatter = page.getByTestId("scatter-chart");
   await expect(scatter).toContainText("Outlined: 2 objects at 375–400 km, 40–42°");
   // The dots are on the canvas: some of its pixels are painted.
-  await expect
-    .poll(() =>
+  const painted = () =>
       scatter.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
         const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
         let painted = 0;
         for (let k = 3; k < data.length; k += 4) if (data[k]! > 0) painted++;
         return painted;
-      }),
-    )
-    .toBeGreaterThan(20);
+      });
+  await expect.poll(painted).toBeGreaterThan(20);
+  // And again on the canvas that comes back after the table.
+  await scatter.getByRole("button", { name: "Table" }).click();
+  await scatter.getByRole("button", { name: "Chart" }).click();
+  await expect.poll(painted).toBeGreaterThan(20);
   // The pointer reads the nearest object.
   const surface = scatter.getByRole("img", { name: /3 objects by inclination and mean altitude/ });
   await surface.scrollIntoViewIfNeeded();
