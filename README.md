@@ -263,6 +263,12 @@ docker compose up --build
 Then open http://localhost:3000. The stack listens on this machine only, and
 the API has no port of its own: the web app reaches it inside the stack.
 
+### On your own server
+
+HTTPS and a login in front, for you alone, from any browser:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). It also covers backups
+(`orbital db backup`), which work for a local ORBITAL too.
+
 ## Checks
 
 These are the same checks CI runs:

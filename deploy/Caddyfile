@@ -1,0 +1,26 @@
+{
+	admin off
+}
+
+{$ORBITAL_DOMAIN} {
+	# Everything is behind the login, static files included.
+	basic_auth {
+		{$ORBITAL_USER} {$ORBITAL_PASSWORD_HASH}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	# The library takes PDFs up to 200 MB.
+	request_body {
+		max_size 210MB
+	}
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		# The login stops here.
+		header_up -Authorization
+	}
+	# Passwords are redacted; Docker keeps the last 50 MB (compose.yml).
+	log
+}

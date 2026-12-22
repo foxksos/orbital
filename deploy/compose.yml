@@ -1,0 +1,68 @@
+# ORBITAL on your own server: HTTPS and a login in front, nothing else reachable.
+# Set it up with ./deploy/setup.sh DOMAIN USER; see docs/DEPLOYMENT.md.
+name: orbital-server
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    <<: *hardened
+    image: caddy:2.11.9-alpine
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      # Missing values stop the stack here: it never starts without a login.
+      ORBITAL_DOMAIN: ${ORBITAL_DOMAIN:?run deploy/setup.sh first}
+      ORBITAL_USER: ${ORBITAL_USER:?run deploy/setup.sh first}
+      ORBITAL_PASSWORD_HASH: ${ORBITAL_PASSWORD_HASH:?run deploy/setup.sh first}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates
+      - caddy-config:/config
+    networks: [front]
+    mem_limit: 256m
+    depends_on:
+      web: { condition: service_healthy }
+
+  web:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    environment:
+      ORBITAL_API_URL: http://api:8000
+    tmpfs: [/tmp, "/app/apps/web/.next/cache:uid=1000,gid=1000"]
+    networks: [front, back]
+    mem_limit: 1g
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *hardened
+    build:
+      context: ../services/api
+    environment:
+      ORBITAL_DATA_DIR: /data
+      HOME: /tmp # Matplotlib's and Astropy's caches
+    tmpfs: [/tmp]
+    volumes: ["orbital-data:/data"]
+    networks: [back]
+    mem_limit: 3g
+
+# Caddy cannot reach the API: only the web app's proxy can, and it forwards /health and /v1.
+networks:
+  front:
+  back:
+
+volumes:
+  orbital-data:
+  caddy-data:
+  caddy-config:

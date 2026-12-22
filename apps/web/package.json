@@ -27,6 +27,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@orbital/golden": "workspace:*",
     "@playwright/test": "1.63.0",
     "@testing-library/dom": "10.4.2",

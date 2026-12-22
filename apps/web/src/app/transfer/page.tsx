@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Transfers · ORBITAL" };
 export default function TransferPage() {
   return (
     <Shell>
+      <h1 className="visually-hidden">Orbit transfers</h1>
       <TransferLoader />
     </Shell>
   );

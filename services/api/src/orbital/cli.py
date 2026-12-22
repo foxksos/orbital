@@ -2,6 +2,8 @@
 
     orbital db status                 # where the data lives, schema version, counts
     orbital db migrate                # apply pending migrations
+    orbital db backup FILE            # database, papers and downloads as .tar.gz (- for stdout)
+    orbital db restore FILE           # into an empty data directory (- for stdin)
     orbital ingest sources            # each source, its rules and its current state
     orbital ingest fetch SOURCE URL   # one download, within the source's rules
     orbital ingest log [--source S]   # the download log
@@ -32,6 +34,7 @@ from orbital.ingest import POLICIES, DisallowedURL, Downloader, FetchFailed, Ing
 from orbital.library import cli as library_cli
 from orbital.reports import cli as reports_cli
 from orbital.storage import data_dir, database_path, open_database, schema_version
+from orbital.storage.backup import BackupError, backup, restore
 
 
 def _time(seconds: float | None) -> str:
@@ -54,6 +57,36 @@ def _db_status(directory: Path, conn: sqlite3.Connection) -> None:
     print(f"database        {database_path(directory)}")
     print(f"schema version  {schema_version(conn)}")
     print(f"download log    {fetches} entries")
+
+
+def _backup(directory: Path, conn: sqlite3.Connection, name: str) -> int:
+    # Messages go to stderr: standard output may be the backup.
+    try:
+        if name == "-":
+            count = backup(conn, directory, sys.stdout.buffer)
+            sys.stdout.buffer.flush()
+        else:
+            with open(name, "xb") as out:
+                count = backup(conn, directory, out)
+    except OSError as error:
+        print(f"cannot back up: {error}", file=sys.stderr)
+        return 4
+    print(f"{count} files backed up", file=sys.stderr)
+    return 0
+
+
+def _restore(directory: Path, name: str) -> int:
+    try:
+        if name == "-":
+            count = restore(sys.stdin.buffer, directory)
+        else:
+            with open(name, "rb") as source:
+                count = restore(source, directory)
+    except (BackupError, OSError) as error:
+        print(f"cannot restore: {error}", file=sys.stderr)
+        return 4
+    print(f"{count} files restored into {directory}", file=sys.stderr)
+    return 0
 
 
 def _sources(downloader: Downloader) -> None:
@@ -106,6 +139,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     db.add_parser("status", help="where the data lives, schema version and counts")
     db.add_parser("migrate", help="apply pending migrations")
+    save = db.add_parser("backup", help="everything stored, as one .tar.gz")
+    save.add_argument("file", help="a new file, or - for standard output")
+    load = db.add_parser("restore", help="put a backup into an empty data directory")
+    load.add_argument("file", help="the backup, or - for standard input")
 
     ingest = commands.add_parser("ingest", help="downloads from public sources").add_subparsers(
         dest="action", required=True
@@ -127,8 +164,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None, transport: httpx.BaseTransport | None = None) -> int:
     args = build_parser().parse_args(argv)
     directory = data_dir()
+    if args.command == "db" and args.action == "restore":
+        return _restore(directory, args.file)  # before a database is made there
     conn = open_database(directory)
     try:
+        if args.command == "db" and args.action == "backup":
+            return _backup(directory, conn, args.file)
         if args.command == "db":
             # open_database has already migrated.
             if args.action == "migrate":

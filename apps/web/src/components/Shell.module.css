@@ -1,7 +1,9 @@
 .shell {
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh; /* a phone's address bar comes and goes */
 }
 
 .topbar {
@@ -65,8 +67,29 @@
 }
 
 .main {
+  position: relative;
   min-height: 0;
   overflow: auto;
+}
+
+.main:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.skip {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
 }
 
 .footer {
@@ -86,5 +109,33 @@
   .shell {
     height: auto;
     min-height: 100vh;
+  }
+}
+
+/* A phone, or a desktop zoomed in: the header takes a second row for its links. */
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .tagline {
+    display: none;
+  }
+
+  .nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .navLink {
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .footer {
+    padding: var(--space-1) var(--space-3);
   }
 }

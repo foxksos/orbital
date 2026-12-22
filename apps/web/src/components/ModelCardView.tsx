@@ -25,21 +25,23 @@ export function ModelCardView() {
       <p className={styles.meta}>ORBITAL API {version}. {frame}</p>
 
       <h2 className={styles.heading}>Constants</h2>
-      <table className={styles.table}>
-        <thead><tr><th>Quantity</th><th>Symbol</th><th>Value</th><th>Source</th></tr></thead>
-        <tbody>
-          {constants.map((c) => (
-            <tr key={c.symbol}>
-              <td>{c.name}</td>
-              <td>{c.symbol}</td>
-              <td className={styles.num}>
-                {c.value.toPrecision(10)} {c.unit === "1" ? "(dimensionless)" : c.unit}
-              </td>
-              <td>{c.source}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="scroll-x" tabIndex={0} role="group" aria-label="Constants">
+        <table className={styles.table}>
+          <thead><tr><th>Quantity</th><th>Symbol</th><th>Value</th><th>Source</th></tr></thead>
+          <tbody>
+            {constants.map((c) => (
+              <tr key={c.symbol}>
+                <td>{c.name}</td>
+                <td>{c.symbol}</td>
+                <td className={styles.num}>
+                  {c.value.toPrecision(10)} {c.unit === "1" ? "(dimensionless)" : c.unit}
+                </td>
+                <td>{c.source}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2 className={styles.heading}>Features and their assumptions</h2>
       <div className={styles.features}>
@@ -54,19 +56,21 @@ export function ModelCardView() {
       </div>
 
       <h2 className={styles.heading}>Validity limits</h2>
-      <table className={styles.table}>
-        <thead><tr><th>Code</th><th>Kind</th><th>When</th><th>Why</th></tr></thead>
-        <tbody>
-          {limits.map((l) => (
-            <tr key={l.code}>
-              <td><code>{l.code}</code></td>
-              <td>{l.severity}</td>
-              <td>{l.condition}</td>
-              <td>{l.explanation}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="scroll-x" tabIndex={0} role="group" aria-label="Validity limits">
+        <table className={styles.table}>
+          <thead><tr><th>Code</th><th>Kind</th><th>When</th><th>Why</th></tr></thead>
+          <tbody>
+            {limits.map((l) => (
+              <tr key={l.code}>
+                <td><code>{l.code}</code></td>
+                <td>{l.severity}</td>
+                <td>{l.condition}</td>
+                <td>{l.explanation}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </article>
   );
 }

@@ -90,7 +90,7 @@ export function TradeChart({
       busy={busy}
     >
       <div ref={box} className={styles.plot}>
-        <svg width={width} height={HEIGHT} role="img" aria-label="Δv against flight time for each strategy">
+        <svg width={width} height={HEIGHT} role="group" aria-label="Δv against flight time for each strategy">
           {yTicks.map((t) => (
             <g key={t}>
               <line x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} stroke={color.gridline} />

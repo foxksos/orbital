@@ -8,6 +8,9 @@ import styles from "./Shell.module.css";
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.shell}>
+      <a href="#main" className={styles.skip}>
+        Skip to content
+      </a>
       <header className={styles.topbar}>
         <Link href="/" className={styles.brand}>
           <span className={styles.wordmark}>ORBITAL</span>
@@ -18,7 +21,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <ApiStatusIndicator />
         </Link>
       </header>
-      <main className={styles.main}>{children}</main>
+      {/* It scrolls on its own, so the keyboard must be able to reach it. */}
+      <main id="main" className={styles.main} tabIndex={0}>{children}</main>
       <footer className={styles.footer}>
         Educational use only. ORBITAL uses idealized models; it is not mission-planning,
         navigation or operations software.

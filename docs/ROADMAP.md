@@ -268,11 +268,15 @@ with an empty database: every file identical. So is one downloaded from the
 app in a browser. A test repeats it with the catalog and the cited paper
 deleted and the clock three years on.
 
-### Later: hardening and deployment
-- Accessibility audit; performance budgets; the frame-rate check on real
-  hardware (from M2).
-- If ORBITAL is ever served publicly: authentication, and a public mode that
-  shows metadata and links to sources instead of serving downloaded files.
+### R6: hardening and deployment (done, but for one check)
+- A private server for one user: HTTPS, a login, backups and a restore
+  ([ADR 0014](adr/0014-private-server-deployment.md),
+  [guide](DEPLOYMENT.md)).
+- Accessibility: every page is scanned with axe (WCAG 2.2 A and AA) in CI,
+  fits a 360 px phone, and has a skip link.
+- Script budgets for each page, and a content policy, checked in CI.
+- **Open:** the frame-rate check on real hardware (from M2). It needs a
+  computer with a GPU; this has only run on software rendering.
 
 ---
 
@@ -334,5 +338,5 @@ External dependencies:
 
 1. **No LLM layer: decided** ([ADR 0006](adr/0006-research-platform-without-llm.md)).
 2. **MVP scope.** R0–R3 plus a basic report, as above.
-3. **Public deployment.** Not planned; ORBITAL runs locally. If that
-   changes, see "Later" above.
+3. **Deployment: private, for one user**, on their own server (ADR 0014).
+   A public site is not planned.

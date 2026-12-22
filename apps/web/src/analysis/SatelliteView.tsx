@@ -211,6 +211,7 @@ export default function SatelliteView({ norad }: { norad: number }) {
             ← Data
           </Link>
         </p>
+        <h1 className={dataStyles.title}>NORAD {norad}</h1>
         <p role="alert">{state.error.message}</p>
       </article>
     );

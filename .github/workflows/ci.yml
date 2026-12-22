@@ -107,3 +107,17 @@ jobs:
         run: |
           docker compose logs --no-color
           docker compose down
+      - name: The server stack (deploy/), checked from outside
+        run: |
+          ./deploy/setup.sh localhost ci > setup.txt
+          docker compose -f deploy/compose.yml up --detach --build --wait --wait-timeout 180
+          ./deploy/test.sh ci "$(awk '$1 == "password" { print $2 }' setup.txt)"
+      - name: A backup fills an empty server
+        run: |
+          file=$(./deploy/backup.sh)
+          docker compose -f deploy/compose.yml down --volumes
+          docker compose -f deploy/compose.yml run --rm -T --no-deps api orbital db restore - < "deploy/$file"
+      - if: always()
+        run: |
+          docker compose -f deploy/compose.yml logs --no-color
+          docker compose -f deploy/compose.yml down

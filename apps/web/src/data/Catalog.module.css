@@ -199,6 +199,8 @@
 
 .population {
   display: grid;
+  /* Not wider than the page: a chart sizes itself to its column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -210,6 +212,6 @@
 
 @media (max-width: 900px) {
   .charts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

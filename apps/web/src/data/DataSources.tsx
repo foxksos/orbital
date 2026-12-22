@@ -131,34 +131,36 @@ export function DataSources() {
         </p>
       )}
       {fetches.data && fetches.data.total > 0 && (
-        <table className={styles.table} data-testid="download-log">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Source</th>
-              <th>Outcome</th>
-              <th>URL</th>
-              <th className={styles.num}>Size</th>
-              <th>SHA-256</th>
-            </tr>
-          </thead>
-          <tbody>
-            {fetches.data.fetches.map((f) => (
-              <tr key={f.id}>
-                <td className={styles.nowrap}>{formatWhen(f.requested_at)}</td>
-                <td>{f.source}</td>
-                <td>
-                  {OUTCOME_LABEL[f.outcome] ?? f.outcome}
-                  {f.http_status && f.outcome !== "downloaded" ? ` (${f.http_status})` : ""}
-                  {f.detail && <span className={styles.detail}>{f.detail}</span>}
-                </td>
-                <td className={styles.url}>{f.url}</td>
-                <td className={styles.num}>{f.bytes !== null ? formatBytes(f.bytes) : ""}</td>
-                <td className={styles.mono}>{f.sha256 ? f.sha256.slice(0, 12) : ""}</td>
+        <div className="scroll-x" tabIndex={0} role="group" aria-label="Download log">
+          <table className={styles.table} data-testid="download-log">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Source</th>
+                <th>Outcome</th>
+                <th>URL</th>
+                <th className={styles.num}>Size</th>
+                <th>SHA-256</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {fetches.data.fetches.map((f) => (
+                <tr key={f.id}>
+                  <td className={styles.nowrap}>{formatWhen(f.requested_at)}</td>
+                  <td>{f.source}</td>
+                  <td>
+                    {OUTCOME_LABEL[f.outcome] ?? f.outcome}
+                    {f.http_status && f.outcome !== "downloaded" ? ` (${f.http_status})` : ""}
+                    {f.detail && <span className={styles.detail}>{f.detail}</span>}
+                  </td>
+                  <td className={styles.url}>{f.url}</td>
+                  <td className={styles.num}>{f.bytes !== null ? formatBytes(f.bytes) : ""}</td>
+                  <td className={styles.mono}>{f.sha256 ? f.sha256.slice(0, 12) : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {fetches.data && fetches.data.total > fetches.data.fetches.length && (
         <p className={styles.meta}>

@@ -42,3 +42,19 @@ code {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Heard, not seen: a heading for pages whose content needs no title on screen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A wide table scrolls in its own box, not the page. */
+.scroll-x {
+  overflow-x: auto;
+}
